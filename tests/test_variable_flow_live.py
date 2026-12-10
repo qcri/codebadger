@@ -42,6 +42,32 @@ int main(void) { scratch(); return 0; }
 """
 
 
+GO_SRC = """package demo
+
+type P struct{ trust []int }
+
+func NewListener(p *P) func(int) bool {
+	checker := func(upstream int) bool {
+		if len(p.trust) == 0 {
+			return true
+		}
+		return upstream > 0
+	}
+	return checker
+}
+"""
+
+
+@pytest.fixture(scope="module")
+def go_project(server):
+    proj = "vflow_go_" + uuid.uuid4().hex[:8]
+    _dexec(f"rm -rf /tmp/qh_test/{proj} && mkdir -p /tmp/qh_test/{proj}")
+    _dexec(f"cat > /tmp/qh_test/{proj}/listener.go", GO_SRC)
+    imp = _q(f'importCode(inputPath="/tmp/qh_test/{proj}", projectName="{proj}")', timeout=300)
+    assert imp.get("success"), imp.get("stderr", "")[:500]
+    return proj
+
+
 @pytest.fixture(scope="module")
 def project(server):
     proj = "vflow_" + uuid.uuid4().hex[:8]
@@ -107,6 +133,12 @@ def test_unknown_variable_is_distinguished(project):
     text = _flow(project, "audit.c", 6, "nope", "backward")
     assert text.startswith("VARIABLE_NOT_FOUND:")
     assert "x" in text.split("Variables in report:", 1)[1]
+
+
+def test_closure_resolves_a_variable_of_its_enclosing_function(go_project):
+    text = _flow(go_project, "listener.go", 7, "p", "backward")
+    assert not text.startswith("VARIABLE_NOT_FOUND:")
+    assert "Method: NewListener" in text
 
 
 def test_line_outside_any_method_is_anchor_not_found(project):

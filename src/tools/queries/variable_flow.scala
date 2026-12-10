@@ -39,22 +39,25 @@
     case _ => false
   }
 
-  val targetMethodOpt = cpg.method
+  val enclosing = cpg.method
     .where(_.file.name(filePattern))
     .filterNot(_.name == "<global>")
     .filter(m => m.lineNumber.getOrElse(-1) <= targetLine && m.lineNumberEnd.getOrElse(-1) >= targetLine)
-    .headOption
+    .l.sortBy(m => m.lineNumberEnd.getOrElse(0) - m.lineNumber.getOrElse(0))
+  // Resolve the variable by declaration (local or parameter), not by name
+  // matching: `x` must never pick up `x_count` or `*copy`. Closures and lambdas
+  // see the variables of the functions around them, so search outward.
+  def declsIn(m: Method): List[Declaration] = m.local.nameExact(targetVar).l ++ m.parameter.nameExact(targetVar).l
+  val targetMethodOpt = enclosing.find(m => declsIn(m).nonEmpty).orElse(enclosing.headOption)
 
   targetMethodOpt match {
     case None =>
       output.append(s"ANCHOR_NOT_FOUND: no method contains line $targetLine in '$filename'\n")
 
     case Some(method) =>
-      // Resolve the variable by declaration (local or parameter), not by name
-      // matching: `x` must never pick up `x_count` or `*copy`.
-      val decls: List[Declaration] = method.local.nameExact(targetVar).l ++ method.parameter.nameExact(targetVar).l
+      val decls: List[Declaration] = declsIn(method)
       if (decls.isEmpty) {
-        val known = (method.local.name.l ++ method.parameter.name.l).distinct.sorted.take(30)
+        val known = enclosing.flatMap(m => m.local.name.l ++ m.parameter.name.l).distinct.sorted.take(30)
         output.append(s"VARIABLE_NOT_FOUND: no local or parameter '$targetVar' in method ${method.name}\n")
         if (known.nonEmpty) output.append(s"Variables in ${method.name}: ${known.mkString(", ")}\n")
       } else {

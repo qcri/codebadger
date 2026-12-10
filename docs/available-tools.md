@@ -90,7 +90,7 @@ Built on Joern's native dataflow engine (`reachableByFlows`).
 | `find_taint_sinks` | Locate security-sensitive destinations (command execution, file ops, format strings). |
 | `find_taint_flows` | Find concrete data flows from a source to a sink, including intermediate steps. |
 | `get_program_slice` | Build a **backward** (what affects it) or **forward** (what it affects) slice from a call location, including dataflow and control dependencies. |
-| `get_variable_flow` | Trace the data dependencies of a single variable at a location, with pointer-aliasing support. |
+| `get_variable_flow` | Trace the data dependencies of a single variable at a location, with pointer-aliasing support. In a closure or lambda, the variable is resolved in the innermost enclosing function that declares it. |
 
 ---
 
