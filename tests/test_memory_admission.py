@@ -46,7 +46,7 @@ def test_java_opts_rewrites_xmx_and_clamps_xms(manager):
     assert "-Xmx28G" in big and "-Xms2G" in big  # -Xms clamped to <= 2G
 
 
-@pytest.mark.parametrize("size_gb,exp_heap", [(0.5, 2), (2.0, 6), (8.0, 16), (20.0, 28)])
+@pytest.mark.parametrize("size_gb,exp_heap", [(0.01, 2), (0.05, 6), (0.2, 16), (1.0, 28)])
 def test_plan_server_maps_size_to_tier(manager, monkeypatch, size_gb, exp_heap):
     monkeypatch.setattr(manager, "_cpg_size_gb", lambda h: size_gb)
     heap, reserve_mb = manager._plan_server("h1")
