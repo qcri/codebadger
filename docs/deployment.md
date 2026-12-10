@@ -379,15 +379,16 @@ auto-derive.
 
 ### CPG size tiers
 
-`importCpg` runs overlay passes that need roughly as much RAM as the CPG `.bin`
-is large. The scheduler sizes each server's heap to the CPG's tier:
+The CPG `.bin` is compressed: a loaded graph needs about 100 times its size on
+disk (a 72 MB `.bin` peaks near 7 GB). The scheduler sizes each server's heap
+to the CPG's tier:
 
 | Tier | CPG `.bin` | Heap (`-Xmx`) | Reserve | Example |
 |------|-----------|---------------|---------|---------|
-| S | ≤ 1 GB | 2 GB | 3 GB | libsoup, small libxml2 modules |
-| M | ≤ 4 GB | 6 GB | 8 GB | ImageMagick, php, wireshark dissectors |
-| L | ≤ 12 GB | 16 GB | 20 GB | full wireshark, large php |
-| XL | > 12 GB | 28 GB | 32 GB | v8 (keep 1–2 concurrent) |
+| S | ≤ 15 MB | 2 GB | 3 GB | libsoup, small libxml2 modules |
+| M | ≤ 75 MB | 6 GB | 8 GB | ImageMagick, php, wireshark dissectors |
+| L | ≤ 300 MB | 16 GB | 20 GB | full wireshark, large php |
+| XL | > 300 MB | 28 GB | 32 GB | v8 (keep 1–2 concurrent) |
 
 ## `shared` vs `pool` mode
 

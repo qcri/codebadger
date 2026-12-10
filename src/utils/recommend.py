@@ -86,12 +86,13 @@ class Tier:
     note: str = ""
 
 
-# CPG on-disk size is a good proxy for the memory importCpg's overlay passes
-# need.  These tiers are the memory-budget scheduler's placement sizes.
+# cpg.bin is compressed: a loaded graph needs about 100 times its on-disk size
+# (measured peaks: 12.5 MB 2.6 GB, 72 MB 7 GB, 105 MB 14 GB, 185 MB 18 GB).
+# These tiers are the memory-budget scheduler's placement sizes.
 DEFAULT_TIERS: List[Tier] = [
-    Tier("S", 1.0, 2, 3, "libsoup, small libxml2 modules"),
-    Tier("M", 4.0, 6, 8, "ImageMagick, php, wireshark dissectors"),
-    Tier("L", 12.0, 16, 20, "full wireshark, large php"),
+    Tier("S", 0.015, 2, 3, "libsoup, small libxml2 modules"),
+    Tier("M", 0.075, 6, 8, "ImageMagick, php, wireshark dissectors"),
+    Tier("L", 0.3, 16, 20, "full wireshark, large php"),
     Tier("XL", None, 28, 32, "v8 (keep 1-2 concurrent)"),
 ]
 
