@@ -69,17 +69,30 @@ def _server(executor):
     return mcp
 
 
+@pytest.mark.parametrize("method_id", ["4242", 4242])
 @pytest.mark.parametrize("tool", ["get_cfg", "get_call_graph"])
-async def test_tools_send_method_id_to_joern(tool):
+async def test_tools_send_method_id_to_joern(tool, method_id):
     executor = MagicMock()
     # The executor strips the <codebadger_result> envelope before tools see it.
     body = CFG_JSON if tool == "get_cfg" else CALL_GRAPH_JSON
     executor.execute_query.return_value = QueryResult(success=True, data=[body], row_count=1)
     async with Client(_server(executor)) as client:
-        result = await client.call_tool(tool, {"codebase_hash": CODEBASE_HASH, "method_id": "4242"})
+        result = await client.call_tool(tool, {"codebase_hash": CODEBASE_HASH, "method_id": method_id})
 
     assert result.structured_content["success"] is True
     assert "val methodId = 4242L" in executor.execute_query.call_args.kwargs["query"]
+
+
+async def test_list_parameters_accepts_an_integer_method_id():
+    executor = MagicMock()
+    executor.execute_query.return_value = QueryResult(success=True, data=[], row_count=0)
+    async with Client(_server(executor)) as client:
+        result = await client.call_tool(
+            "list_parameters", {"codebase_hash": CODEBASE_HASH, "method_id": 4242}, raise_on_error=False
+        )
+
+    assert not result.is_error
+    assert "4242" in executor.execute_query.call_args.kwargs["query"]
 
 
 @pytest.mark.parametrize("tool", ["get_cfg", "get_call_graph"])

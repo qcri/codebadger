@@ -29,7 +29,7 @@ def _get_playground_path() -> str:
 
 
 
-def _resolve_method_selector(method_name: Optional[str], method_id) -> tuple[str, int]:
+def _resolve_method_selector(method_name: Optional[str], method_id: Optional[str | int]) -> tuple[str, int]:
     """Validate the (method_name, method_id) pair for CFG/call-graph templates.
 
     method_id is the graph node ID that list_methods returns as `node_id`; it wins
@@ -421,7 +421,7 @@ Examples:
         depth: Annotated[int, Field(description="How many levels deep to traverse (max recommended: 10)")] = 5,
         direction: Annotated[Literal["outgoing", "incoming"], Field(description="'outgoing' (callees) or 'incoming' (callers)")] = "outgoing",
         detail: Annotated[Literal["compact", "full"], Field(description="Output detail; compact returns a bounded summary")] = "compact",
-        method_id: Annotated[Optional[str], Field(description="Exact method node_id from list_methods; overrides method_name")] = None,
+        method_id: Annotated[Optional[str | int], Field(description="Exact method node_id from list_methods; overrides method_name")] = None,
     ) -> Dict[str, Any]:
         """Build the call graph showing callers or callees for a method."""
         hint = "pass method_name or a numeric method_id, check direction, and keep depth between 1 and 15."
@@ -525,7 +525,7 @@ Examples:
     def list_parameters(
         codebase_hash: Annotated[str, Field(description="The codebase hash from generate_cpg")],
         method_name: Annotated[Optional[str], Field(description="Name of the method (regex)")] = None,
-        method_id: Annotated[Optional[str], Field(description="Exact method node_id from list_methods; overrides method_name")] = None,
+        method_id: Annotated[Optional[str | int], Field(description="Exact method node_id from list_methods; overrides method_name")] = None,
         limit: Annotated[int, Field(description="Maximum methods to return", ge=1, le=MAX_RESULT_ROWS)] = 100,
     ) -> Dict[str, Any]:
         """Get parameter names, types, and order for a method."""
@@ -1167,7 +1167,7 @@ Examples:
         codebase_hash: Annotated[str, Field(description="The codebase hash from generate_cpg")],
         method_name: Annotated[Optional[str], Field(description="Name of the method (regex; must match one method)")] = None,
         limit: Annotated[int, Field(description="Maximum CFG nodes to return (for large methods)", ge=1, le=MAX_RESULT_ROWS)] = 100,
-        method_id: Annotated[Optional[str], Field(description="Exact method node_id from list_methods; overrides method_name")] = None,
+        method_id: Annotated[Optional[str | int], Field(description="Exact method node_id from list_methods; overrides method_name")] = None,
     ) -> Dict[str, Any]:
         """Get nodes and edges representing control flow in a method."""
         hint = "provide a valid codebase hash and a method_name or numeric method_id."
