@@ -28,6 +28,22 @@ void reset(void) { counter = 0; }
 """
 
 
+GO_SRC = """package demo
+
+type P struct{ trust []int }
+
+func NewListener(p *P) func(int) bool {
+	checker := func(upstream int) bool {
+		if len(p.trust) == 0 {
+			return true
+		}
+		return upstream > 0
+	}
+	return checker
+}
+"""
+
+
 @pytest.fixture(scope="module")
 def project(server):
     proj = "refs_" + uuid.uuid4().hex[:8]
@@ -38,9 +54,19 @@ def project(server):
     return proj
 
 
-def _refs(project, line, variable):
+@pytest.fixture(scope="module")
+def go_project(server):
+    proj = "refs_go_" + uuid.uuid4().hex[:8]
+    _dexec(f"rm -rf /tmp/qh_test/{proj} && mkdir -p /tmp/qh_test/{proj}")
+    _dexec(f"cat > /tmp/qh_test/{proj}/listener.go", GO_SRC)
+    imp = _q(f'importCode(inputPath="/tmp/qh_test/{proj}", projectName="{proj}")', timeout=300)
+    assert imp.get("success"), imp.get("stderr", "")[:500]
+    return proj
+
+
+def _refs(project, line, variable, filename="control.c"):
     QueryLoader.clear_cache()
-    query = QueryLoader.load("find_references", filename="control.c", line_num=line, variable=variable,
+    query = QueryLoader.load("find_references", filename=filename, line_num=line, variable=variable,
                              max_results=200)
     res = _q(f'workspace.setActiveProject("{project}")\n' + query)
     assert res.get("success"), res.get("stderr", "")[:800]
@@ -73,3 +99,9 @@ def test_global_and_unknown(project):
     assert {x["node_id"] for x in from_reset["references"]} == {x["node_id"] for x in g["references"]}
     missing = _refs(project, 8, "nope")
     assert missing["status"] == "not_found" and "x_count" in missing["variables"]
+
+
+def test_closure_resolves_a_variable_of_its_enclosing_function(go_project):
+    r = _refs(go_project, 7, "p", filename="listener.go")
+    assert r["declaration"]["scope"] == "parameter" and r["declaration"]["method"] == "NewListener"
+    assert 7 in [x["line"] for x in r["references"]]
