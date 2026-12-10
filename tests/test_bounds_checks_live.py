@@ -125,4 +125,15 @@ def test_nested_ifs_combine(project):
 
 
 def test_unsupported_line_is_a_status(project):
-    assert _check(project, 2)["status"] == "unsupported"
+    assert _check(project, 200)["status"] == "unsupported"
+
+
+def test_nearby_line_moves_to_the_nearest_target(project):
+    r = _check(project, 3)
+    assert r["status"] == "guarded"
+    assert (r["target"]["line"], r["target"]["requested_line"], r["target"]["moved"]) == (4, 3, True)
+    assert "line 4 (nothing to check on line 3" in r["summary"]
+
+
+def test_target_on_the_requested_line_is_not_moved(project):
+    assert _check(project, 4)["target"]["moved"] is False

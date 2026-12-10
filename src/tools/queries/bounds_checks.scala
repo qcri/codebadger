@@ -117,9 +117,19 @@
     (lower, upper)
   }
 
-  val atLine = cpg.call.where(_.file.name(filePattern)).filter(_.lineNumber.contains(lineNum)).l
+  // Callers often name the guard or declaration next to the access, so use the
+  // nearest line within maxAnchorDistance that has a target, and report the move.
+  val maxAnchorDistance = 3
+  def isTarget(c: Call): Boolean = c.name == "<operator>.indirectIndexAccess" || classifySizedOp(c.name).nonEmpty
+  val nearbyCalls = cpg.call.where(_.file.name(filePattern))
+    .filter(_.lineNumber.exists(l => Math.abs(l - lineNum) <= maxAnchorDistance)).l
+  def callsOn(ln: Int): List[Call] = nearbyCalls.filter(_.lineNumber.contains(ln))
+  val searchOrder = lineNum :: (1 to maxAnchorDistance).toList.flatMap(d => List(lineNum - d, lineNum + d))
+  val targetLine = searchOrder.find(ln => callsOn(ln).exists(isTarget)).getOrElse(lineNum)
+  val atLine = callsOn(targetLine)
   val access = atLine.filter(_.name == "<operator>.indirectIndexAccess").sortBy(_.columnNumber.getOrElse(0)).headOption
   val sized = atLine.filter(c => classifySizedOp(c.name).nonEmpty).sortBy(_.columnNumber.getOrElse(0)).headOption
+  val placement = Map("line" -> targetLine, "requested_line" -> lineNum, "moved" -> (targetLine != lineNum))
 
   val target: Option[(Call, Map[String, Any], Option[Expression], Boolean)] = access match {
     case Some(a) =>
@@ -142,7 +152,7 @@
       val variable = valueExpr.toList.flatMap(identifiersIn).headOption.map(_.name)
       variable match {
         case None =>
-          Map("status" -> "no_variable", "target" -> (info + ("line" -> lineNum)))
+          Map("status" -> "no_variable", "target" -> (info ++ placement))
         case Some(v) =>
           val local = guardsFor(call, v)
           // A parameter's checks may live in the callers.
@@ -168,7 +178,7 @@
             else if (upper || lower || local.nonEmpty || callerGuards.nonEmpty) "partially_guarded"
             else "no_guard_found"
           Map("status" -> status,
-              "target" -> (info ++ Map("line" -> lineNum, "variable" -> v, "variable_unsigned" -> unsigned,
+              "target" -> (info ++ placement ++ Map("variable" -> v, "variable_unsigned" -> unsigned,
                                        "method" -> method.name, "method_id" -> method.id.toString)),
               "guards" -> local, "caller_guards" -> callerGuards,
               "lower_bound" -> lower, "upper_bound" -> upper, "lower_bound_required" -> needsLower,

@@ -122,6 +122,9 @@ def _bounds_response(data: dict, location: str) -> Dict[str, Any]:
     caller_guards = data.get("caller_guards") or []
     status = data.get("status", "no_guard_found")
     lines = [f"Bounds Check Analysis for {location}", "=" * 60]
+    if target.get("moved"):
+        lines.append(f"Selected target: line {target['line']} (nothing to check on line "
+                     f"{target['requested_line']}, nearest within 3 lines)")
     if target.get("kind") == "buffer_access":
         lines += [f"Target:   {target.get('code')} (buffer {target.get('buffer')}, index {target.get('index')})"]
     else:
@@ -942,7 +945,9 @@ Notes:
       no_guard_found = no controlling check on the variable in this method or its
       callers. It is not a proof of a bug: checks inside called helpers and
       relations to the buffer's real length are not modelled.
-    - A line with no buffer access or sized call is a VALIDATION_ERROR.
+    - With no buffer access or sized call on the line, the nearest line within 3
+      lines that has one is used and reported (target.requested_line, target.moved).
+      None within 3 lines is a VALIDATION_ERROR.
 
 Examples:
     find_bounds_checks(codebase_hash="abc", buffer_access_location="parser.c:3393")""",

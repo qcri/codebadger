@@ -73,7 +73,7 @@ a raw CPGQL escape hatch.
 |------|--------------|
 | `get_cfg` | Human-readable **control-flow graph** for a method (node-capped). Select it by `method_name` or exact `method_id`. |
 | `get_type_definition` | Inspect a struct/class memory layout and its members. |
-| `find_bounds_checks` | Check whether a buffer access has a corresponding bounds check on the index variable. |
+| `find_bounds_checks` | Check whether a buffer access has a corresponding bounds check on the index variable. A line without one moves to the nearest access or sized call within 3 lines, and the move is reported. |
 | `run_cpgql_query` | Execute an **arbitrary CPGQL query** — the escape hatch for anything the tools above don't cover. Returns structured results. |
 | `get_cpgql_syntax_help` | CPGQL syntax reference, common patterns, node types, and error fixes. Takes no `codebase_hash`. |
 
