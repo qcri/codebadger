@@ -45,7 +45,7 @@ jobs:
           python scripts/mcp_smoke.py --url http://127.0.0.1:4242/mcp
       - name: Create integration test database
         run: docker compose exec -T codebadger-postgres createdb -U codebadger codebadger_test
-      - name: Run live integration and detector tests
+      - name: Run live integration, detector and query template tests
         run: >-
           docker run --rm --network host
           -v "$PWD:/workspace"
@@ -56,7 +56,7 @@ jobs:
           -e CODEBADGER_TEST_PG_DSN=postgresql://codebadger:codebadger@127.0.0.1:55432/codebadger_test
           -e CODEBADGER_TEST_REDIS_URL=redis://127.0.0.1:56379/0
           codebadger-mcp:latest
-          pytest -q tests/integration tests/test_detectors_live.py tests/test_coordination.py
+          pytest -q tests/integration tests/*_live.py tests/test_coordination.py
           tests/test_durable_queue.py tests/test_health.py tests/test_pool_store_redis.py
           tests/test_postgres_db_manager.py tests/test_postgres_job_store.py
       - name: Collect service logs on failure
