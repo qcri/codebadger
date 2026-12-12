@@ -44,3 +44,10 @@ def test_server_reports_codebadger_version():
 def test_server_masks_uncoded_exception_details():
     """Coded ToolErrors pass through; anything else must not leak its raw text."""
     assert main.mcp._mask_error_details is True
+
+
+def test_instructions_without_build_tools_name_none_of_them():
+    from src.tools.mcp_tools import TOOL_GROUPS
+
+    mentioned = set(re.findall(r"\b([a-z]+(?:_[a-z]+)+)\b", main.server_instructions(build_enabled=False)))
+    assert mentioned & TOOL_GROUPS["build"] == set()

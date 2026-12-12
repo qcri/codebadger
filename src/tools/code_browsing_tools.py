@@ -20,7 +20,7 @@ from ..utils.validators import (
     validate_cpgql_query,
 )
 from .queries import QueryLoader
-from ._common import QUERY_FAILURE_HINT, parse_json_result as _parse_json_result, require_cpg, tool_error, tool_errors, unwrap_result
+from ._common import parse_json_result as _parse_json_result, require_cpg, tool_error, tool_errors, unwrap_result, query_failure_hint
 
 logger = logging.getLogger(__name__)
 
@@ -881,7 +881,7 @@ Examples:
             code = result.error_code or "QUERY_ERROR"
             message = result.error or "Query failed"
             if code != "QUERY_ERROR":
-                raise tool_error(code, message, QUERY_FAILURE_HINT)
+                raise tool_error(code, message, query_failure_hint())
             suggestion = CPGQLValidator.get_error_suggestion(message)
             if suggestion and suggestion.get("solution"):
                 message += f" Suggestion: {suggestion['solution']}"

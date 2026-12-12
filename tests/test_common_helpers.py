@@ -5,7 +5,7 @@ import types
 import pytest
 
 from src.exceptions import ValidationError
-from src.tools._common import require_cpg, unwrap_result, is_error_output, ERROR_PREFIXES
+from src.tools._common import require_cpg, unwrap_result, is_error_output, query_failure_hint, ERROR_PREFIXES
 
 
 def _services(info):
@@ -80,3 +80,15 @@ def test_failures_never_reach_the_cache_as_text():
     with pytest.raises(ToolError):
         unwrap_result(_Result(False, error="boom"))
     assert is_error_output("Error: legacy text") is True
+
+
+def test_hints_name_status_tools_only_when_build_tools_are_enabled(monkeypatch):
+    monkeypatch.setenv("CODEBADGER_DISABLED_TOOL_TAGS", "build,admin")
+
+    with pytest.raises(ValidationError) as missing:
+        require_cpg(_services(None), "a" * 16)
+
+    assert "generate_cpg" not in str(missing.value)
+    assert "get_cpg_status" not in query_failure_hint()
+    monkeypatch.delenv("CODEBADGER_DISABLED_TOOL_TAGS")
+    assert "get_cpg_status" in query_failure_hint()

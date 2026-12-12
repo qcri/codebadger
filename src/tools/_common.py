@@ -8,12 +8,15 @@ modules (and had drifted), so they live here as single sources of truth.
 
 import functools
 import logging
+import os
 from typing import Optional
 
 from fastmcp.exceptions import ToolError
 
 from ..exceptions import ValidationError
 from ..utils.validators import sanitize_error_text, validate_codebase_hash
+
+DISABLED_TOOL_TAGS_ENV = "CODEBADGER_DISABLED_TOOL_TAGS"
 
 logger = logging.getLogger(__name__)
 
@@ -110,16 +113,21 @@ def require_cpg(services: dict, codebase_hash: str):
     validate_codebase_hash(codebase_hash)
     info = services["codebase_tracker"].get_codebase(codebase_hash)
     if not info or not info.cpg_path:
-        raise ValidationError(
-            f"CPG not found for codebase {codebase_hash}. Generate it first using generate_cpg."
-        )
+        remedy = "Generate it first using generate_cpg." if build_tools_enabled() else "Check the codebase_hash."
+        raise ValidationError(f"CPG not found for codebase {codebase_hash}. {remedy}")
     return info
 
 
-QUERY_FAILURE_HINT = (
-    "verify the CPG is ready (get_cpg_status); retry on SERVER_BUSY, and narrow the "
-    "query or raise its timeout on TIMEOUT."
-)
+def build_tools_enabled() -> bool:
+    """False when the build tool group (generate_cpg, get_cpg_status, ...) is disabled."""
+    disabled = {g.strip().lower() for g in os.getenv(DISABLED_TOOL_TAGS_ENV, "").split(",")}
+    return "build" not in disabled
+
+
+def query_failure_hint() -> str:
+    """Recovery hint for a failed query that names only tools the server offers."""
+    status = "verify the CPG is ready (get_cpg_status), " if build_tools_enabled() else ""
+    return f"{status}retry on SERVER_BUSY or SERVER_UNAVAILABLE, and narrow the query or raise its timeout on TIMEOUT."
 
 
 def query_failure(result) -> ToolError:
@@ -131,7 +139,7 @@ def query_failure(result) -> ToolError:
     return tool_error(
         result.error_code or "QUERY_ERROR",
         sanitize_error_text(result.error or "Query failed", max_len=2000),
-        QUERY_FAILURE_HINT,
+        query_failure_hint(),
     )
 
 

@@ -24,6 +24,7 @@ from starlette.responses import JSONResponse, PlainTextResponse
 
 from src.tools.argument_errors import ArgumentValidationMiddleware
 from src.tools.mcp_tools import apply_disabled_tool_tags
+from src.tools._common import DISABLED_TOOL_TAGS_ENV, build_tools_enabled
 from src.utils.cache_cleanup import CacheCleanupScheduler
 from src.config import load_config
 from src import defaults
@@ -602,13 +603,23 @@ class ConcurrencyLimitMiddleware(BaseHTTPMiddleware):
 
 
 _max_mcp = int(os.getenv("MAX_MCP_CONNECTIONS", str(defaults.MAX_MCP_CONNECTIONS)))
-SERVER_INSTRUCTIONS = """CodeBadger answers code questions from a Joern Code Property Graph (CPG).
-
-Workflow:
-1. Reuse before building: get_backend_status lists existing CPGs with their full
+BUILD_STEPS = """1. Reuse before building: get_backend_status lists existing CPGs with their full
    codebase_hash (filter by language or project).
 2. Otherwise call generate_cpg. It returns a codebase_hash immediately and builds in
-   the background; poll get_cpg_status until status is "ready".
+   the background; poll get_cpg_status until status is "ready"."""
+NO_BUILD_STEPS = """1. Use the codebase_hash you were given. This server does not build or list CPGs.
+2. Pass that codebase_hash to every tool."""
+
+
+def server_instructions(build_enabled: bool) -> str:
+    """The workflow clients see, naming build tools only when they are enabled."""
+    return SERVER_INSTRUCTIONS_TEMPLATE.replace("{steps}", BUILD_STEPS if build_enabled else NO_BUILD_STEPS)
+
+
+SERVER_INSTRUCTIONS_TEMPLATE = """CodeBadger answers code questions from a Joern Code Property Graph (CPG).
+
+Workflow:
+{steps}
 3. Start narrow: list_methods / list_calls with name or file filters, then
    get_call_graph or get_cfg (pass method_id from list_methods for an exact method).
 4. For security questions use find_taint_sources / find_taint_sinks, then
@@ -619,6 +630,7 @@ Results are bounded: check total/returned/truncated and page or narrow filters
 instead of raising limits. Errors start with a stable code (VALIDATION_ERROR,
 QUERY_ERROR, SERVER_BUSY, TIMEOUT, ...); SERVER_BUSY and a loading CPG mean retry
 shortly. The server analyzes the graph only; it cannot read files on disk."""
+SERVER_INSTRUCTIONS = server_instructions(build_tools_enabled())
 
 mcp = FastMCP(
     "CodeBadger Server",
@@ -630,7 +642,7 @@ mcp = FastMCP(
     lifespan=app_lifespan,
 )
 mcp.add_middleware(ArgumentValidationMiddleware())
-apply_disabled_tool_tags(mcp, os.getenv("CODEBADGER_DISABLED_TOOL_TAGS", ""))
+apply_disabled_tool_tags(mcp, os.getenv(DISABLED_TOOL_TAGS_ENV, ""))
 # Tools are registered inside the lifespan (app_lifespan), not here.
 
 
