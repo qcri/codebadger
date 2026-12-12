@@ -6,6 +6,7 @@ string the tool returns. These were copy-pasted ~20+ times across the tool
 modules (and had drifted), so they live here as single sources of truth.
 """
 
+import dataclasses
 import functools
 import logging
 import os
@@ -102,6 +103,34 @@ def cache_policy(services: dict) -> tuple[bool, int]:
         getattr(query_config, "cache_enabled", True),
         getattr(query_config, "cache_ttl", 300),
     )
+
+
+@dataclasses.dataclass(frozen=True)
+class Location:
+    """A parsed 'file:line[:column|:name]' tool argument (column -1 and name '' when absent)."""
+
+    file: str
+    line: int
+    column: int = -1
+    name: str = ""
+
+
+def parse_location(location: str) -> Location:
+    """Parse 'file:line', 'file:line:column' or 'file:line:name'.
+
+    Raises:
+        ValidationError: for any other form, with one message naming the accepted forms.
+    """
+    parts = location.split(":")
+    if len(parts) not in (2, 3) or not parts[0] or not parts[1].isdigit() or int(parts[1]) < 1:
+        raise ValidationError(
+            f"location must be 'file:line', 'file:line:column' or 'file:line:name' (line >= 1), got '{location}'"
+        )
+    if len(parts) == 2:
+        return Location(parts[0], int(parts[1]))
+    if parts[2].isdigit():
+        return Location(parts[0], int(parts[1]), column=int(parts[2]))
+    return Location(parts[0], int(parts[1]), name=parts[2])
 
 
 def require_cpg(services: dict, codebase_hash: str):

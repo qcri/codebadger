@@ -16,7 +16,7 @@ from ..utils.query_rendering import escape_scala_string
 from ..utils.validators import clamp_int, validate_codebase_hash
 from ..defaults import MAX_RESULT_ROWS
 from .queries import QueryLoader
-from ._common import cache_policy, is_error_output, parse_json_result, require_cpg, tool_errors, unwrap_result
+from ._common import cache_policy, is_error_output, parse_json_result, parse_location, require_cpg, tool_errors, unwrap_result
 
 logger = logging.getLogger(__name__)
 
@@ -979,24 +979,12 @@ Examples:
             sink_file, sink_line = "", -1
             
             if has_source_loc:
-                parts = source_location.split(":")
-                if len(parts) < 2:
-                    raise ValidationError(f"source_location must be 'file:line', got: {source_location}")
-                source_file = parts[0]
-                try:
-                    source_line = int(parts[1])
-                except ValueError:
-                    raise ValidationError(f"Invalid line number in source_location: {source_location}")
+                source = parse_location(source_location)
+                source_file, source_line = source.file, source.line
             
             if has_sink_loc:
-                parts = sink_location.split(":")
-                if len(parts) < 2:
-                    raise ValidationError(f"sink_location must be 'file:line', got: {sink_location}")
-                sink_file = parts[0]
-                try:
-                    sink_line = int(parts[1])
-                except ValueError:
-                    raise ValidationError(f"Invalid line number in sink_location: {sink_location}")
+                sink = parse_location(sink_location)
+                sink_file, sink_line = sink.file, sink.line
 
             cache_params = {
                 "source_location": source_location,
@@ -1122,15 +1110,8 @@ Examples:
             codebase_info = require_cpg(services, codebase_hash)
 
             # Parse location
-            parts = location.split(":")
-            if len(parts) < 2:
-                raise ValidationError("location must be 'filename:line' or 'filename:line:callname'")
-            filename = parts[0]
-            try:
-                line_num = int(parts[1])
-            except ValueError:
-                raise ValidationError(f"Invalid line number in location: {parts[1]}")
-            call_name = parts[2] if len(parts) > 2 else ""
+            loc = parse_location(location)
+            filename, line_num, call_name = loc.file, loc.line, loc.name
 
             include_backward = direction == "backward"
             include_forward = direction == "forward"
@@ -1243,19 +1224,8 @@ Examples:
         try:
             validate_codebase_hash(codebase_hash)
 
-            # Validate location format
-            if ":" not in location:
-                raise ValidationError("location must be in format 'filename:line'")
-
-            parts = location.rsplit(":", 1)
-            if len(parts) != 2:
-                raise ValidationError("location must be in format 'filename:line'")
-
-            filename = parts[0]
-            try:
-                line_num = int(parts[1])
-            except ValueError:
-                raise ValidationError(f"Invalid line number: {parts[1]}")
+            loc = parse_location(location)
+            filename, line_num = loc.file, loc.line
 
             # Validate direction
             if direction not in ["backward", "forward"]:

@@ -165,7 +165,7 @@ async def test_resolve_location_parses_line_and_optional_column(location, line, 
 
 @pytest.mark.parametrize("payload, location, needle", [
     ({"files": [], "total": 0, "candidates": []}, "nope.c:3", "no file in this CPG matches 'nope.c'"),
-    (None, "audit.c", "location must be 'file:line' or 'file:line:column'"),
+    (None, "audit.c", "location must be 'file:line', 'file:line:column' or 'file:line:name'"),
 ])
 async def test_resolve_location_rejects_bad_input(payload, location, needle):
     executor = MagicMock()

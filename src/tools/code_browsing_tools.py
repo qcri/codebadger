@@ -20,7 +20,7 @@ from ..utils.validators import (
     validate_cpgql_query,
 )
 from .queries import QueryLoader
-from ._common import parse_json_result as _parse_json_result, require_cpg, tool_error, tool_errors, unwrap_result, query_failure_hint
+from ._common import parse_json_result as _parse_json_result, parse_location, require_cpg, tool_error, tool_errors, unwrap_result, query_failure_hint
 
 logger = logging.getLogger(__name__)
 
@@ -600,16 +600,8 @@ Examples:
     ) -> Dict[str, Any]:
         """Resolve file:line[:column] to node IDs."""
         validate_codebase_hash(codebase_hash)
-        parts = location.rsplit(":", 2)
-        if len(parts) == 3 and parts[1].isdigit() and parts[2].isdigit():
-            filename, line, column = parts[0], int(parts[1]), int(parts[2])
-        else:
-            parts = location.rsplit(":", 1)
-            if len(parts) != 2 or not parts[1].isdigit():
-                raise ValidationError(f"location must be 'file:line' or 'file:line:column', got '{location}'")
-            filename, line, column = parts[0], int(parts[1]), -1
-        if not filename or line < 1:
-            raise ValidationError(f"location must name a file and a line >= 1, got '{location}'")
+        loc = parse_location(location)
+        filename, line, column = loc.file, loc.line, loc.column
 
         codebase_info = require_cpg(services, codebase_hash)
         query = QueryLoader.load("resolve_location", filename=filename, line_num=line, column=column,
@@ -691,10 +683,8 @@ Examples:
     ) -> Dict[str, Any]:
         """Declaration-scoped reads and writes of a variable."""
         validate_codebase_hash(codebase_hash)
-        parts = location.rsplit(":", 1)
-        if len(parts) != 2 or not parts[1].isdigit() or not parts[0]:
-            raise ValidationError(f"location must be 'file:line', got '{location}'")
-        filename, line = parts[0], int(parts[1])
+        loc = parse_location(location)
+        filename, line = loc.file, loc.line
 
         codebase_info = require_cpg(services, codebase_hash)
         query = QueryLoader.load("find_references", filename=filename, line_num=line,
@@ -963,16 +953,8 @@ Examples:
         try:
             validate_codebase_hash(codebase_hash)
 
-            if ":" not in buffer_access_location:
-                raise ValidationError(
-                    "buffer_access_location must be in format 'filename:line'"
-                )
-
-            filename, line_str = buffer_access_location.rsplit(":", 1)
-            try:
-                line_num = int(line_str)
-            except ValueError:
-                raise ValidationError(f"Invalid line number: {line_str}")
+            loc = parse_location(buffer_access_location)
+            filename, line_num = loc.file, loc.line
 
             query_executor = services["query_executor"]
 

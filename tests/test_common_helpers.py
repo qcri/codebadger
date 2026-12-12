@@ -5,7 +5,7 @@ import types
 import pytest
 
 from src.exceptions import ValidationError
-from src.tools._common import require_cpg, unwrap_result, is_error_output, query_failure_hint, ERROR_PREFIXES
+from src.tools._common import require_cpg, unwrap_result, is_error_output, parse_location, query_failure_hint, ERROR_PREFIXES
 
 
 def _services(info):
@@ -92,3 +92,22 @@ def test_hints_name_status_tools_only_when_build_tools_are_enabled(monkeypatch):
     assert "get_cpg_status" not in query_failure_hint()
     monkeypatch.delenv("CODEBADGER_DISABLED_TOOL_TAGS")
     assert "get_cpg_status" in query_failure_hint()
+
+
+@pytest.mark.parametrize(
+    ("location", "parsed"),
+    [
+        ("src/a.c:12", ("src/a.c", 12, -1, "")),
+        ("src/a.c:12:7", ("src/a.c", 12, 7, "")),
+        ("ssl/sslxprint.c:104:sprintf", ("ssl/sslxprint.c", 104, -1, "sprintf")),
+    ],
+)
+def test_parse_location_accepts_every_documented_form(location, parsed):
+    loc = parse_location(location)
+    assert (loc.file, loc.line, loc.column, loc.name) == parsed
+
+
+@pytest.mark.parametrize("location", ["a.c", "a.c:x", ":3", "a.c:0", "a.c:3:4:5"])
+def test_parse_location_rejects_other_forms(location):
+    with pytest.raises(ValidationError, match="file:line:name"):
+        parse_location(location)
