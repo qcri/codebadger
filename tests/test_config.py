@@ -204,3 +204,28 @@ class TestDictToConfig:
         assert config.query.cache_enabled is True
         assert config.query.timeout == 45
         assert config.storage.cleanup_on_shutdown is False
+
+
+def _write_yaml(tmp_path, data):
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.dump(data))
+    return str(path)
+
+
+def test_env_vars_override_config_file_values(tmp_path, monkeypatch):
+    path = _write_yaml(tmp_path, {"server": {"host": "127.0.0.1"}, "joern": {"idle_ttl_seconds": 600}})
+    monkeypatch.setenv("CHAT_DEPLOY", "true")
+    monkeypatch.setenv("JOERN_IDLE_TTL_SECONDS", "3600")
+
+    config = load_config(path)
+
+    assert config.server.chat_deploy is True
+    assert config.joern.idle_ttl_seconds == 3600
+    assert config.server.host == "127.0.0.1"
+
+
+def test_config_file_value_is_kept_without_env_var(tmp_path, monkeypatch):
+    path = _write_yaml(tmp_path, {"joern": {"idle_ttl_seconds": 600}})
+    monkeypatch.delenv("JOERN_IDLE_TTL_SECONDS", raising=False)
+
+    assert load_config(path).joern.idle_ttl_seconds == 600

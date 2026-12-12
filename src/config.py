@@ -18,6 +18,77 @@ from .models import (
 )
 
 
+# Environment variable -> (config section, field). Set variables override config.yaml.
+ENV_OVERRIDES: dict[str, tuple[str, str]] = {
+    "MCP_HOST": ("server", "host"),
+    "MCP_PORT": ("server", "port"),
+    "MCP_LOG_LEVEL": ("server", "log_level"),
+    "LOG_DIR": ("server", "log_dir"),
+    "LOG_TO_FILE": ("server", "log_to_file"),
+    "LOG_MAX_BYTES": ("server", "log_max_bytes"),
+    "LOG_BACKUP_COUNT": ("server", "log_backup_count"),
+    "CHAT_DEPLOY": ("server", "chat_deploy"),
+    "JOERN_BINARY_PATH": ("joern", "binary_path"),
+    "JOERN_JAVA_OPTS": ("joern", "java_opts"),
+    "JOERN_SERVER_HOST": ("joern", "server_host"),
+    "JOERN_SERVER_PORT": ("joern", "server_port"),
+    "JOERN_SERVER_AUTH_USERNAME": ("joern", "server_auth_username"),
+    "JOERN_SERVER_AUTH_PASSWORD": ("joern", "server_auth_password"),
+    "JOERN_PORT_MIN": ("joern", "port_min"),
+    "JOERN_PORT_MAX": ("joern", "port_max"),
+    "JOERN_SERVER_INIT_SLEEP_TIME": ("joern", "server_init_sleep_time"),
+    "JOERN_SERVER_STARTUP_TIMEOUT": ("joern", "server_startup_timeout"),
+    "MAX_ACTIVE_JOERN_SERVERS": ("joern", "max_active_servers"),
+    "JOERN_MEMORY_BUDGET_MB": ("joern", "memory_budget_mb"),
+    "JOERN_RSS_EVICTION_THRESHOLD_MB": ("joern", "rss_eviction_threshold_mb"),
+    "JOERN_IDLE_TTL_SECONDS": ("joern", "idle_ttl_seconds"),
+    "JOERN_REAPER_INTERVAL_SECONDS": ("joern", "reaper_interval_seconds"),
+    "JOERN_VERIFY_TIMEOUT_SECONDS": ("joern", "verify_timeout_seconds"),
+    "JOERN_LOAD_MAX_ATTEMPTS": ("joern", "load_max_attempts"),
+    "JOERN_WORKER_MODE": ("joern", "worker_mode"),
+    "JOERN_WORKER_IMAGE": ("joern", "worker_image"),
+    "JOERN_WORKER_INTERNAL_PORT": ("joern", "worker_internal_port"),
+    "JOERN_WORKER_PORT_MIN": ("joern", "worker_port_min"),
+    "JOERN_WORKER_PORT_MAX": ("joern", "worker_port_max"),
+    "JOERN_PLAYGROUND_HOST_PATH": ("joern", "playground_host_path"),
+    "JOERN_DOCKER_NETWORK": ("joern", "docker_network"),
+    "CPG_GENERATION_TIMEOUT": ("cpg", "generation_timeout"),
+    "CPG_GENERATION_DEADLINE_GRACE": ("cpg", "generation_deadline_grace"),
+    "MAX_REPO_SIZE_MB": ("cpg", "max_repo_size_mb"),
+    "MIN_CPG_FILE_SIZE": ("cpg", "min_cpg_file_size"),
+    "CPG_MAX_LOAD_MB": ("cpg", "max_load_mb"),
+    "OUTPUT_TRUNCATION_LENGTH": ("cpg", "output_truncation_length"),
+    "CPG_BUILD_WORKERS": ("cpg", "build_workers"),
+    "CPG_BUILD_HEAP_GB": ("cpg", "build_heap_gb"),
+    "CPG_QUEUE_BACKEND": ("cpg", "queue_backend"),
+    "CPG_QUEUE_MAXSIZE": ("cpg", "queue_maxsize"),
+    "CPG_LARGE_PROJECT_MAX_MB": ("cpg", "large_project_max_mb"),
+    "CPG_LARGE_PROJECT_MAX_LOC": ("cpg", "large_project_max_loc"),
+    "CPG_GC_ENABLED": ("cpg", "gc_enabled"),
+    "CPG_GC_INTERVAL_SECONDS": ("cpg", "gc_interval_seconds"),
+    "CPG_GC_MAX_AGE_SECONDS": ("cpg", "gc_max_age_seconds"),
+    "CPG_GC_MAX_COUNT": ("cpg", "gc_max_count"),
+    "CPG_GC_DELETE_COLD": ("cpg", "gc_delete_cold"),
+    "QUERY_TIMEOUT": ("query", "timeout"),
+    "QUERY_CACHE_ENABLED": ("query", "cache_enabled"),
+    "QUERY_CACHE_TTL": ("query", "cache_ttl"),
+    "WORKSPACE_ROOT": ("storage", "workspace_root"),
+    "CLEANUP_ON_SHUTDOWN": ("storage", "cleanup_on_shutdown"),
+    "OTEL_ENABLED": ("telemetry", "enabled"),
+    "OTEL_SERVICE_NAME": ("telemetry", "service_name"),
+    "OTEL_EXPORTER_OTLP_ENDPOINT": ("telemetry", "otlp_endpoint"),
+    "OTEL_EXPORTER_OTLP_PROTOCOL": ("telemetry", "otlp_protocol"),
+    "RETENTION_ENABLED": ("retention", "enabled"),
+    "RETENTION_INTERVAL_SECONDS": ("retention", "interval_seconds"),
+    "RETENTION_CACHE_MAX_AGE_SECONDS": ("retention", "cache_max_age_seconds"),
+    "RETENTION_JOB_MAX_AGE_HOURS": ("retention", "job_max_age_hours"),
+    "CPG_AUTODETECT_COMPILE_DB": ("cpg", "autodetect_compile_db"),
+    "CPG_EPHEMERAL_SOURCE": ("cpg", "ephemeral_source"),
+    "CPG_PERSIST_DATAFLOW_OVERLAY": ("cpg", "persist_dataflow_overlay"),
+    "CPG_LARGE_PROJECT_GUARD": ("cpg", "large_project_guard"),
+}
+
+
 def load_config(config_path: Optional[str] = None) -> Config:
     """Load configuration from file or environment variables
     
@@ -29,7 +100,10 @@ def load_config(config_path: Optional[str] = None) -> Config:
     if config_path and os.path.exists(config_path):
         with open(config_path, "r") as f:
             config_data = yaml.safe_load(f)
-            config_data = _substitute_env_vars(config_data)
+            config_data = _substitute_env_vars(config_data) or {}
+        for name, (section, field) in ENV_OVERRIDES.items():
+            if name in os.environ:
+                config_data.setdefault(section, {})[field] = os.environ[name]
         return _dict_to_config(config_data)
     else:
         return Config(
@@ -152,8 +226,8 @@ def _substitute_env_vars(data: Any) -> Any:
 def _dict_to_config(data: dict) -> Config:
     """Convert dictionary to Config object with proper type conversions
     
-    Uses centralized defaults.py as fallback for missing values in the YAML config.
-    Priority: YAML values > Environment variables > Centralized defaults
+    Uses centralized defaults.py as fallback for missing values. load_config has
+    already applied environment overrides to the data.
     """
 
     def _unwrap_optional(field_type):
@@ -175,7 +249,7 @@ def _dict_to_config(data: dict) -> Config:
         if scalar_type == float:
             return float(value)
         if scalar_type == bool:
-            return value.lower() in ("true", "1", "yes") if isinstance(value, str) else bool(value)
+            return value.lower() in ("true", "1", "yes", "on") if isinstance(value, str) else bool(value)
         if get_origin(scalar_type) is list:
             return value if isinstance(value, list) else ([value] if value is not None else None)
         if get_origin(scalar_type) is dict:

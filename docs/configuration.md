@@ -1,10 +1,10 @@
 # Configuration
 
-codebadger reads `config.yaml` and overlays environment variables. **An env var
-is only honored where `config.yaml` uses a `${VAR:default}` placeholder** - so
-the YAML is the source of truth for which knobs are env-overridable. At startup
-the server logs the *effective* config and warns when an env var you set was
-ignored.
+codebadger reads `config.yaml` and then applies environment variables on top:
+every variable in the tables below overrides the matching `config.yaml` value
+when it is set, with or without a `${VAR:default}` placeholder. Without a
+`config.yaml`, the variables and their defaults are used directly. At startup the
+server logs the *effective* config.
 
 ```bash
 cp config.example.yaml config.yaml   # start from the template

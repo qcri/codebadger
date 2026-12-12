@@ -361,7 +361,7 @@ class TestEffectiveConfigSelfCheck:
         cfg.cpg.build_workers = 4
         return cfg
 
-    def test_logs_effective_config_without_drift(self):
+    def test_logs_effective_config(self):
         coordinator = MagicMock()
         coordinator.backend = "redis"
         main.services["coordinator"] = coordinator
@@ -377,22 +377,6 @@ class TestEffectiveConfigSelfCheck:
         assert "Effective runtime configuration" in infos
         mock_logger.warning.assert_not_called()
 
-    def test_flags_queue_backend_env_drift(self):
-        """CPG_QUEUE_BACKEND=durable but effective memory → a warning."""
-        coordinator = MagicMock()
-        coordinator.backend = "redis"
-        main.services["coordinator"] = coordinator
-        main.services["cpg_queue"] = MagicMock()
-        main.services["joern_server_manager"] = None
-
-        with patch("main.logger") as mock_logger, patch.dict(
-            "os.environ", {"CPG_QUEUE_BACKEND": "durable"}, clear=True
-        ):
-            main._log_effective_config(self._config(queue_backend="memory"))
-
-        warnings = " ".join(str(c.args[0]) for c in mock_logger.warning.call_args_list)
-        assert "CPG_QUEUE_BACKEND=durable" in warnings
-        assert "queue_backend=memory" in warnings
 
 class TestShutdown:
     """Test graceful shutdown behavior."""

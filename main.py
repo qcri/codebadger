@@ -155,18 +155,6 @@ def _log_effective_config(config) -> None:
                 )
         logger.info("=" * 60)
 
-        # Env-vs-effective drift: the env was set but the placeholder wasn't honored.
-        def _drift(env_name, env_val, effective, label):
-            if env_val and env_val.lower() != str(effective).lower():
-                logger.warning(
-                    f"  ⚠ {env_name}={env_val} but effective {label}={effective}. "
-                    f"config.yaml likely lacks a ${{{env_name}:...}} placeholder, so the env "
-                    f"was ignored. Edit config.yaml or unset config.yaml to use env defaults."
-                )
-
-        _drift("CPG_QUEUE_BACKEND", os.getenv("CPG_QUEUE_BACKEND", ""), queue_backend, "queue_backend")
-        _drift("JOERN_WORKER_MODE", os.getenv("JOERN_WORKER_MODE", ""), worker_mode, "worker_mode")
-
         # Durable queue requested but jobs table never engaged is worth a hint.
         if queue_backend == "durable" and "Durable" not in queue_type:
             logger.warning(
