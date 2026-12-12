@@ -255,6 +255,21 @@
               Map("filename" -> file, "line" -> line, "variable" -> vn, "code" -> clip(code),
                   "depends_on" -> depVars, "kind" -> kind) }
             evidence("backward_total") = sortedDeps.size
+            // Control dependence (CDG): only conditions that decide whether the anchor
+            // executes, not every earlier branch in the method.
+            val controllers =
+              if (includeControlFlow) anchor.node.controlledBy.l.map(c => (lineOf(c), fileOf(c), c.code)).distinct.sortBy(_._1).take(30)
+              else Nil
+            // The lines that most often hold the defect: the last definitions of the
+            // anchor's operands and the conditions that decide whether it runs.
+            val keyLines = byDistance.filter(d => distance(d) == 0 && d._6 != "candidate")
+              .map(d => (d._1, d._2, s"last definition of ${d._3}: ${clip(d._4)}")) ++
+              controllers.map { case (line, file, cond) => (line, file, s"decides whether the anchor runs: ${clip(cond)}") }
+            evidence("key_lines") = keyLines.map { case (line, file, why) => Map("filename" -> file, "line" -> line, "why" -> why) }
+            if (keyLines.nonEmpty) {
+              output.append("\n[KEY LINES] (check these first)\n")
+              keyLines.foreach { case (line, file, why) => output.append(s"  * [$file:$line] $why\n") }
+            }
             output.append(s"\n[BACKWARD SLICE] (${sortedDeps.size} data dependencies, reaching definitions)\n")
             if (sortedDeps.nonEmpty) {
               output.append("\n  Data Dependencies:\n")
@@ -274,10 +289,6 @@
             }
 
             if (includeControlFlow) {
-              // Control dependence (CDG): only conditions that decide whether the
-              // anchor executes, not every earlier branch in the method.
-              val controllers = anchor.node.controlledBy.l
-                .map(c => (lineOf(c), fileOf(c), c.code)).distinct.sortBy(_._1).take(30)
               evidence("control") = controllers.map { case (line, file, cond) =>
                 Map("filename" -> file, "line" -> line, "condition" -> clip(cond)) }
               output.append("\n  Control Dependencies (Target Method):\n")

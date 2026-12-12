@@ -209,3 +209,14 @@ def test_truncation_keeps_the_dependencies_nearest_the_anchor(wide_project):
 def test_a_method_line_anchors_in_the_method_not_the_class_initializer(cpp_project):
     _slice(cpp_project, 6, filename="cache.hpp")
     assert LAST_EVIDENCE["anchor"]["line"] == 6
+
+
+def test_key_lines_lead_with_the_last_definition(project):
+    _slice(project, 8)
+    lines = {k["line"] for k in LAST_EVIDENCE["key_lines"]}
+    assert 7 in lines and 4 not in lines
+
+
+def test_key_lines_include_the_guard_that_decides_the_anchor(project):
+    _slice(project, 13)
+    assert 12 in {k["line"] for k in LAST_EVIDENCE["key_lines"]}
