@@ -993,10 +993,13 @@ async def root(request):
 def _http_guard_options() -> dict:
     """Host/Origin validation for the MCP HTTP endpoint (DNS-rebinding defense)."""
     raw = os.getenv("MCP_ALLOWED_HOSTS", defaults.MCP_ALLOWED_HOSTS)
-    return {
-        "host_origin_protection": True,
-        "allowed_hosts": [h.strip() for h in raw.split(",") if h.strip()],
-    }
+    allowed = [h.strip() for h in raw.split(",") if h.strip()]
+    extra = f" and {', '.join(allowed)}" if allowed else ""
+    logger.info(
+        f"MCP accepts loopback Host headers{extra}. Other hosts get 421 Misdirected Request: "
+        f"add them to MCP_ALLOWED_HOSTS."
+    )
+    return {"host_origin_protection": True, "allowed_hosts": allowed}
 
 
 if __name__ == "__main__":

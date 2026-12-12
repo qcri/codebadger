@@ -526,6 +526,14 @@ class TestHostOriginGuard:
     def test_accepts_loopback_client(self, monkeypatch):
         assert self._post(monkeypatch, "localhost:4242") not in (403, 421)
 
+    def test_logs_accepted_hosts_and_how_to_add_one(self, monkeypatch):
+        monkeypatch.setenv("MCP_ALLOWED_HOSTS", "mcp.lab.example")
+        with patch("main.logger") as mock_logger:
+            main._http_guard_options()
+
+        logged = " ".join(str(c.args[0]) for c in mock_logger.info.call_args_list)
+        assert "mcp.lab.example" in logged and "MCP_ALLOWED_HOSTS" in logged and "421" in logged
+
     def test_accepts_configured_hostname(self, monkeypatch):
         status = self._post(monkeypatch, "mcp.lab.example:4242", allowed="mcp.lab.example")
         assert status not in (403, 421)
