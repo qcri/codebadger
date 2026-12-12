@@ -66,7 +66,8 @@
     best
   }
 
-  // Enclosing method: prefer a real method over <global> (header inlines).
+  // Enclosing method: the innermost one (a class initializer such as <clinit> can
+  // span the methods it contains), and a real method over <global> (header inlines).
   val targetMethodOpt: Option[M] = {
     def encloses(m: M) = {
       val start = m.lineNumber.getOrElse(-1)
@@ -74,6 +75,7 @@
       start <= lineNum && end >= lineNum
     }
     val inFile = cpg.method.filter(m => normalizeFilename(m.file.name.headOption.getOrElse(""), filename)).l
+      .sortBy(m => m.lineNumberEnd.getOrElse(0) - m.lineNumber.getOrElse(0))
     inFile.filterNot(_.name == "<global>").find(encloses).orElse(inFile.find(encloses))
   }
 

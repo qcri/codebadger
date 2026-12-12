@@ -69,10 +69,32 @@ def project(server):
     return proj
 
 
-def _slice(project, line, call="", direction="backward"):
+CPP_SRC = """struct Cache {
+  static constexpr int limit = 4;
+  int size;
+  static Cache *create(int n) {
+    Cache *c = new Cache();
+    c->size = n * limit;
+    return c;
+  }
+};
+"""
+
+
+@pytest.fixture(scope="module")
+def cpp_project(server):
+    proj = "slice_cpp_" + uuid.uuid4().hex[:8]
+    _dexec(f"rm -rf /tmp/qh_test/{proj} && mkdir -p /tmp/qh_test/{proj}")
+    _dexec(f"cat > /tmp/qh_test/{proj}/cache.hpp", CPP_SRC)
+    imp = _q(f'importCode(inputPath="/tmp/qh_test/{proj}", projectName="{proj}")', timeout=300)
+    assert imp.get("success"), imp.get("stderr", "")[:500]
+    return proj
+
+
+def _slice(project, line, call="", direction="backward", filename="audit.c"):
     QueryLoader.clear_cache()
     query = QueryLoader.load(
-        "program_slice", filename="audit.c", line_num=line, use_node_id="false", node_id="",
+        "program_slice", filename=filename, line_num=line, use_node_id="false", node_id="",
         call_name=call, max_depth=3, include_backward=str(direction == "backward").lower(),
         include_forward=str(direction == "forward").lower(), include_control_flow="true",
         direction=direction,
@@ -182,3 +204,8 @@ def test_truncation_keeps_the_dependencies_nearest_the_anchor(wide_project):
     assert LAST_EVIDENCE["truncated"] is True
     assert any(d["variable"] == "t" and d["kind"] == "definition" for d in rows)
     assert not any(d["filename"].endswith("a.c") for d in rows)
+
+
+def test_a_method_line_anchors_in_the_method_not_the_class_initializer(cpp_project):
+    _slice(cpp_project, 6, filename="cache.hpp")
+    assert LAST_EVIDENCE["anchor"]["line"] == 6
