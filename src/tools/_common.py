@@ -23,16 +23,34 @@ logger = logging.getLogger(__name__)
 ERROR_PREFIXES = ("Error:", "Validation Error:", "Internal Error:", "ANCHOR_NOT_FOUND:", "VARIABLE_NOT_FOUND:", "ENDPOINT_NOT_FOUND:")
 
 
+OUTPUT_EXCERPT_CHARS = 300
+UNPARSEABLE_OUTPUT_HINT = "check the method or location, then retry. If it repeats, report the query output."
+
+
 def parse_json_result(text: str) -> dict:
-    """Decode a template that returns `List(map).toJson` inside result markers."""
+    """Decode a template that returns `List(map).toJson` inside result markers.
+
+    Raises:
+        ToolError: QUERY_ERROR with an excerpt of the output when it is not that JSON
+            (a Joern runtime error, an empty result, or output cut at the size cap).
+    """
     import json
 
-    data = json.loads(text)
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise _unparseable_output(text) from error
     if isinstance(data, list):
         data = data[0] if data else {}
     if not isinstance(data, dict):
-        raise ValueError("unexpected query result shape")
+        raise _unparseable_output(text)
     return data
+
+
+def _unparseable_output(text: str) -> ToolError:
+    excerpt = sanitize_error_text(text, max_len=OUTPUT_EXCERPT_CHARS)
+    return tool_error("QUERY_ERROR", f"the analysis query returned unexpected output: {excerpt}",
+                      UNPARSEABLE_OUTPUT_HINT)
 
 
 def is_error_output(text) -> bool:

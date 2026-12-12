@@ -83,6 +83,17 @@ async def test_tools_send_method_id_to_joern(tool, method_id):
     assert "val methodId = 4242L" in executor.execute_query.call_args.kwargs["query"]
 
 
+@pytest.mark.parametrize("tool", ["get_cfg", "get_call_graph"])
+async def test_unparseable_template_output_is_a_query_error(tool):
+    executor = MagicMock()
+    executor.execute_query.return_value = QueryResult(success=True, data=[], row_count=0)
+    async with Client(_server(executor)) as client:
+        result = await client.call_tool(tool, {"codebase_hash": CODEBASE_HASH, "method_id": 4242}, raise_on_error=False)
+
+    assert result.is_error
+    assert result.content[0].text.startswith("QUERY_ERROR: ")
+
+
 async def test_list_parameters_accepts_an_integer_method_id():
     executor = MagicMock()
     executor.execute_query.return_value = QueryResult(success=True, data=[], row_count=0)
