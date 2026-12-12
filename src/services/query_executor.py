@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import threading
 import time
 from typing import Any, Dict, List, Optional, Union, TYPE_CHECKING
 
@@ -20,6 +21,9 @@ from .joern_server_manager import JoernServerManager
 if TYPE_CHECKING:
     from .joern_client import JoernServerClient
     from ..services.codebase_tracker import CodebaseTracker
+
+# A query waits this long for a sleeping CPG to reload, then gets a retry hint.
+REACTIVATION_WAIT_SECONDS = 60
 
 logger = logging.getLogger(__name__)
 tracer = get_tracer()
@@ -141,11 +145,18 @@ class QueryExecutor:
                                 f"Reactivating {status} codebase {codebase_hash} (no live server)"
                             )
                             try:
-                                port = self.joern_server_manager.reactivate(codebase_hash, info.cpg_path)
+                                port = self._reactivate_bounded(codebase_hash, info.cpg_path)
                             except Exception as e:
                                 return QueryResult(
                                     success=False,
                                     error=f"Failed to reactivate codebase: {e}",
+                                    error_code="SERVER_UNAVAILABLE",
+                                    execution_time=time.time() - start_time,
+                                )
+                            if port is None:
+                                return QueryResult(
+                                    success=False,
+                                    error="CPG is loading after an idle period. Retry in about a minute.",
                                     error_code="SERVER_UNAVAILABLE",
                                     execution_time=time.time() - start_time,
                                 )
@@ -359,6 +370,36 @@ class QueryExecutor:
         except Exception as e:
             logger.error(f"Error executing query via Joern client: {e}")
             return QueryResult(success=False, error=sanitize_error_text(str(e)), error_code="QUERY_ERROR")
+
+    def _reactivate_bounded(self, codebase_hash: str, cpg_path: str) -> Optional[int]:
+        """Reactivate a sleeping CPG, waiting at most REACTIVATION_WAIT_SECONDS.
+
+        Returns the port, or None while the reload continues in the background with
+        the codebase marked LOADING (a failed reload marks it SLEEPING again).
+
+        Raises:
+            Exception: the reload's own error when it fails within the wait.
+        """
+        outcome: Dict[str, Any] = {}
+
+        def reload() -> None:
+            try:
+                outcome["port"] = self.joern_server_manager.reactivate(codebase_hash, cpg_path)
+            except Exception as error:
+                outcome["error"] = error
+                self._mark(codebase_hash, SessionStatus.SLEEPING)
+
+        self._mark(codebase_hash, SessionStatus.LOADING)
+        worker = threading.Thread(target=reload, name=f"reactivate-{codebase_hash}", daemon=True)
+        worker.start()
+        worker.join(REACTIVATION_WAIT_SECONDS)
+        if "error" in outcome:
+            raise outcome["error"]
+        return outcome.get("port")
+
+    def _mark(self, codebase_hash: str, status: str) -> None:
+        if self.codebase_tracker:
+            self.codebase_tracker.update_codebase(codebase_hash, metadata={"status": status})
 
     @staticmethod
     def _compile_error(stdout: str) -> Optional[str]:

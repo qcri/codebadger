@@ -124,3 +124,41 @@ def test_execute_query_reactivates_ready_zombie():
 
     mgr.reactivate.assert_called_once_with("abc123", "/p/cpg.bin")
     assert res.success is True
+
+
+def _sleeping_executor(mgr):
+    tracker = MagicMock()
+    tracker.get_codebase.return_value = SimpleNamespace(
+        metadata={"status": SessionStatus.SLEEPING}, cpg_path="/p/cpg.bin"
+    )
+    return _executor_with(mgr, tracker), tracker
+
+
+def test_slow_reactivation_returns_a_retry_and_keeps_loading(monkeypatch):
+    import threading
+    from src.services import query_executor
+
+    release = threading.Event()
+    mgr = MagicMock()
+    mgr.get_server_port.return_value = None
+    mgr.reactivate.side_effect = lambda h, p: release.wait(5) and 14000
+    monkeypatch.setattr(query_executor, "REACTIVATION_WAIT_SECONDS", 0.05)
+    qe, tracker = _sleeping_executor(mgr)
+
+    res = qe.execute_query("abc123", "/p/cpg.bin", "cpg.method.l", timeout=30)
+    release.set()
+
+    assert res.error_code == "SERVER_UNAVAILABLE" and "loading" in res.error.lower()
+    tracker.update_codebase.assert_any_call("abc123", metadata={"status": SessionStatus.LOADING})
+
+
+def test_failed_background_reactivation_puts_the_codebase_back_to_sleep(monkeypatch):
+    mgr = MagicMock()
+    mgr.get_server_port.return_value = None
+    mgr.reactivate.side_effect = RuntimeError("Failed to reload CPG (cause: timeout)")
+    qe, tracker = _sleeping_executor(mgr)
+
+    res = qe.execute_query("abc123", "/p/cpg.bin", "cpg.method.l", timeout=30)
+
+    assert res.error_code == "SERVER_UNAVAILABLE" and "timeout" in res.error
+    tracker.update_codebase.assert_any_call("abc123", metadata={"status": SessionStatus.SLEEPING})
