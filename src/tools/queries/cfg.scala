@@ -8,7 +8,15 @@
   val candidates =
     if (methodId >= 0) cpg.method.filter(_.id == methodId).l
     else {
-      val all = cpg.method.name(methodName).l
+      // A qualified name (Type.method, Type::method, pkg.Type.method) that matches no
+      // bare name selects by the end of the full name, before the signature.
+      val qualified = methodName.replace("::", ".")
+      def qualifiedName(m: io.shiftleft.codepropertygraph.generated.nodes.Method) =
+        m.fullName.takeWhile(_ != ':').replace("(*", "").replace(")", "")
+      val byName = cpg.method.name(methodName).l
+      val all =
+        if (byName.nonEmpty || !qualified.contains(".")) byName
+        else cpg.method.filter(m => qualifiedName(m) == qualified || qualifiedName(m).endsWith("." + qualified)).l
       val internal = all.filterNot(_.isExternal)
       if (internal.nonEmpty) internal else all
     }

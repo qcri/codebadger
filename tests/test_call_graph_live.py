@@ -45,6 +45,27 @@ def project(server):
     return proj
 
 
+CPP_SRC = """struct Cache {
+  int size;
+  static Cache *create(int n) {
+    Cache *c = new Cache();
+    c->size = n;
+    return c;
+  }
+};
+"""
+
+
+@pytest.fixture(scope="module")
+def cpp_project(server):
+    proj = "cg_cpp_" + uuid.uuid4().hex[:8]
+    _dexec(f"rm -rf /tmp/qh_test/{proj} && mkdir -p /tmp/qh_test/{proj}")
+    _dexec(f"cat > /tmp/qh_test/{proj}/cache.cpp", CPP_SRC)
+    imp = _q(f'importCode(inputPath="/tmp/qh_test/{proj}", projectName="{proj}")', timeout=300)
+    assert imp.get("success"), imp.get("stderr", "")[:500]
+    return proj
+
+
 def _graph(project, name, direction="outgoing", depth=3):
     QueryLoader.clear_cache()
     query = QueryLoader.load("call_graph", method_name=name, method_id=-1, depth=depth, direction=direction)
@@ -103,3 +124,7 @@ def test_address_taken_callee_lists_its_reference(project):
     assert resp["edges"] == []
     sites = resp["address_taken_sites"]
     assert [(a["filename"].rsplit("/", 1)[-1], a["line"]) for a in sites] == [("graph.c", 68)], sites
+
+
+def test_a_qualified_name_selects_its_root(cpp_project):
+    assert _graph(cpp_project, "Cache::create")["root"]["name"] == "create"

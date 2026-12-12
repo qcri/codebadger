@@ -35,6 +35,27 @@ def project(server):
     return proj
 
 
+CPP_SRC = """struct Cache {
+  int size;
+  static Cache *create(int n) {
+    Cache *c = new Cache();
+    c->size = n;
+    return c;
+  }
+};
+"""
+
+
+@pytest.fixture(scope="module")
+def cpp_project(server):
+    proj = "cfg_cpp_" + uuid.uuid4().hex[:8]
+    _dexec(f"rm -rf /tmp/qh_test/{proj} && mkdir -p /tmp/qh_test/{proj}")
+    _dexec(f"cat > /tmp/qh_test/{proj}/cache.cpp", CPP_SRC)
+    imp = _q(f'importCode(inputPath="/tmp/qh_test/{proj}", projectName="{proj}")', timeout=300)
+    assert imp.get("success"), imp.get("stderr", "")[:500]
+    return proj
+
+
 def _cfg(project, name, limit):
     QueryLoader.clear_cache()
     query = QueryLoader.load("cfg", method_name=name, method_id=-1, max_nodes=limit)
@@ -74,3 +95,8 @@ def test_absent_and_ambiguous_methods_are_selection_statuses(project):
     amb = _cfg(project, "twin", 10)
     assert amb["status"] == "ambiguous" and amb["count"] == 2
     assert {c["filename"].rsplit("/", 1)[-1] for c in amb["candidates"]} == {"pick.c", "other.c"}
+
+
+@pytest.mark.parametrize("name", ["Cache::create", "Cache.create"])
+def test_a_qualified_name_selects_its_method(cpp_project, name):
+    assert _cfg(cpp_project, name, 10)["method"]["name"] == "create"
