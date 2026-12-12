@@ -1020,7 +1020,9 @@ Examples:
     get_cpgql_syntax_help()""",
     )
     @tool_errors("retry; this tool needs no CPG.")
-    def get_cpgql_syntax_help() -> Dict[str, Any]:
+    def get_cpgql_syntax_help(
+        codebase_hash: Annotated[Optional[str], Field(description="Ignored: the help is the same for every CPG")] = None,
+    ) -> Dict[str, Any]:
         """Get CPGQL syntax documentation and common query patterns."""
         from ..utils.cpgql_validator import CPGQLValidator
 

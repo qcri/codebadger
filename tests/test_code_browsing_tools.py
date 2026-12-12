@@ -163,3 +163,11 @@ async def test_run_cpgql_query_server_failure_gets_no_syntax_hint() -> None:
     text = result.content[0].text
     assert text.startswith("SERVER_UNAVAILABLE: ")
     assert "get_cpgql_syntax_help" not in text
+
+
+async def test_syntax_help_accepts_and_ignores_a_codebase_hash() -> None:
+    async with Client(_server(QueryResult(success=True, data=[]))) as client:
+        result = await client.call_tool("get_cpgql_syntax_help", {"codebase_hash": CODEBASE_HASH}, raise_on_error=False)
+
+    assert not result.is_error
+    assert result.structured_content["success"] is True
