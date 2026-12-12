@@ -82,3 +82,29 @@ def test_syntax_help_gives_calls_and_literals_no_filename_property():
     assert "filename" not in node_types["call"]
     assert "filename" not in node_types["literal"]
     assert "filename" in node_types["method"]
+
+
+@pytest.mark.parametrize(
+    ("error", "query", "needle"),
+    [
+        ("value filename is not a member of io.shiftleft.codepropertygraph.generated.nodes.Call", "", "_.method.filename"),
+        ("[E052] Type Error", 'cpg.method.where(_.fullName = "a.b")', "=="),
+        ("value lineNumber is not a member of Iterator[String]", "", "filter on the node"),
+    ],
+)
+def test_error_suggestion_names_the_fix(error, query, needle):
+    assert needle in CPGQLValidator.get_error_suggestion(error, query)["solution"]
+
+
+async def test_compile_error_leads_with_the_fix() -> None:
+    error = "Query failed to compile: [E008] Not Found Error: value filename is not a member of nodes.Call " + "x" * 3000
+    executor = MagicMock()
+    executor.execute_query.return_value = QueryResult(success=False, error=error, error_code="QUERY_ERROR")
+    async with Client(_server(executor)) as client:
+        result = await client.call_tool(
+            "run_cpgql_query", {"codebase_hash": CODEBASE_HASH, "query": "cpg.call.map(_.filename).l"}, raise_on_error=False
+        )
+
+    text = result.content[0].text
+    assert text.startswith("QUERY_ERROR: Only methods have a filename")
+    assert len(text) < 1200

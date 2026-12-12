@@ -11,6 +11,15 @@ from typing import Dict, List, Any, Optional, Tuple
 logger = logging.getLogger(__name__)
 
 
+# `_.name = "x"` assigns inside a lambda: the compiler reports only a type error.
+ASSIGNMENT_IN_LAMBDA = re.compile(r"_\.\w+\s*=\s*[^=>]")
+ASSIGNMENT_SUGGESTION = {
+    'description': '= assigns. A comparison inside a lambda needs ==.',
+    'solution': 'Use == to compare inside a lambda, for example .where(_.fullName == "a.b") or .fullNameExact("a.b").',
+    'examples': ['cpg.method.fullNameExact("a.b").l'],
+}
+
+
 class CPGQLValidator:
     """Validator for CPGQL queries with syntax checking and suggestions"""
     
@@ -37,8 +46,13 @@ class CPGQLValidator:
         'matches': {'args': 1, 'accepts': ['regex']},
     }
     
-    # Common errors and their solutions
+    # Common errors and their solutions, most specific first (the first match wins).
     COMMON_ERRORS = {
+        'filename is not a member of': {
+            'description': 'Only method nodes carry a filename.',
+            'solution': 'Only methods have a filename. From a call or literal use _.method.filename.',
+            'examples': ['cpg.call.name("memcpy").map(c => (c.method.filename, c.lineNumber)).l'],
+        },
         'matches is not a member': {
             'description': 'The .matches() method doesn\'t exist on Iterator[String].',
             'solution': 'Use .filter(_.code.contains("substring")) or .filter(_.code.matches("regex")) within a lambda.',
@@ -64,6 +78,11 @@ class CPGQLValidator:
                 'cpg.method.filter(_.name != "").l',
                 'cpg.call.where(_.callee.name.nonEmpty).l',
             ]
+        },
+        'is not a member of Iterator[': {
+            'description': 'The step applies to nodes, but it was called on a list of plain values.',
+            'solution': 'That step needs nodes, not values such as names: filter on the node first, then take the property.',
+            'examples': ['cpg.method.filter(_.name == "parse").map(m => (m.filename, m.lineNumber)).l'],
         },
         'not found: value': {
             'description': 'You\'re referencing an undefined variable or property that doesn\'t exist on this node type.',
@@ -196,16 +215,19 @@ class CPGQLValidator:
             })
     
     @staticmethod
-    def get_error_suggestion(error_message: str) -> Optional[Dict[str, Any]]:
+    def get_error_suggestion(error_message: str, query: str = "") -> Optional[Dict[str, Any]]:
         """
         Get helpful suggestions for a specific error message
         
         Args:
             error_message: The error message from Joern
+            query: The query that failed, for mistakes the compiler reports vaguely
             
         Returns:
             Dict with description, solution, and examples, or None if no match
         """
+        if ASSIGNMENT_IN_LAMBDA.search(query):
+            return ASSIGNMENT_SUGGESTION
         for error_key, error_info in CPGQLValidator.COMMON_ERRORS.items():
             if error_key.lower() in error_message.lower():
                 return error_info

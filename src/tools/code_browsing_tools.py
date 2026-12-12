@@ -30,6 +30,7 @@ def _get_playground_path() -> str:
 
 
 CPGQL_HINT = "see get_cpgql_syntax_help, narrow the query or add .take(n)."
+COMPILER_EXCERPT_CHARS = 600
 
 def _resolve_method_selector(method_name: Optional[str], method_id: Optional[str | int]) -> tuple[str, int]:
     """Validate the (method_name, method_id) pair for CFG/call-graph templates.
@@ -882,9 +883,9 @@ Examples:
             message = result.error or "Query failed"
             if code != "QUERY_ERROR":
                 raise tool_error(code, message, query_failure_hint())
-            suggestion = CPGQLValidator.get_error_suggestion(message)
+            suggestion = CPGQLValidator.get_error_suggestion(message, query)
             if suggestion and suggestion.get("solution"):
-                message += f" Suggestion: {suggestion['solution']}"
+                message = f"{suggestion['solution']} Compiler output: {message[:COMPILER_EXCERPT_CHARS]}"
             raise tool_error(code, message, CPGQL_HINT)
 
         response = {
