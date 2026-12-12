@@ -54,6 +54,24 @@ def project(server):
     return proj
 
 
+JAVA_SRC = """public class Store {
+    private int count;
+    void add() { count = count + 1; }
+    int get() { return count; }
+}
+"""
+
+
+@pytest.fixture(scope="module")
+def java_project(server):
+    proj = "refs_java_" + uuid.uuid4().hex[:8]
+    _dexec(f"rm -rf /tmp/qh_test/{proj} && mkdir -p /tmp/qh_test/{proj}")
+    _dexec(f"cat > /tmp/qh_test/{proj}/Store.java", JAVA_SRC)
+    imp = _q(f'importCode(inputPath="/tmp/qh_test/{proj}", projectName="{proj}")', timeout=300)
+    assert imp.get("success"), imp.get("stderr", "")[:500]
+    return proj
+
+
 @pytest.fixture(scope="module")
 def go_project(server):
     proj = "refs_go_" + uuid.uuid4().hex[:8]
@@ -105,3 +123,9 @@ def test_closure_resolves_a_variable_of_its_enclosing_function(go_project):
     r = _refs(go_project, 7, "p", filename="listener.go")
     assert r["declaration"]["scope"] == "parameter" and r["declaration"]["method"] == "NewListener"
     assert 7 in [x["line"] for x in r["references"]]
+
+
+def test_a_field_resolves_to_its_member_and_all_its_accesses(java_project):
+    r = _refs(java_project, 3, "count", filename="Store.java")
+    assert r["declaration"]["scope"] == "member"
+    assert sorted((x["line"], x["access"]) for x in r["references"]) == [(3, "read"), (3, "write"), (4, "read")]
