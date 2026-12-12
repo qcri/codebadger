@@ -14,6 +14,9 @@ from urllib3.util.retry import Retry
 
 from ..utils.query_rendering import escape_scala_string
 
+# Prefix of stderr when the worker could not be reached (connection refused, lost container).
+HTTP_ERROR_PREFIX = "HTTP error: "
+
 logger = logging.getLogger(__name__)
 
 # Joern prints this when a query runs but no project is open — i.e. importCpg
@@ -205,7 +208,7 @@ class JoernServerClient:
             return {
                 "success": False,
                 "stdout": "",
-                "stderr": f"HTTP error: {str(e)}"
+                "stderr": f"{HTTP_ERROR_PREFIX}{str(e)}"
             }
         except Exception as e:
             logger.error(f"Error executing query: {e}")

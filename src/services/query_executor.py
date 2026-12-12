@@ -13,6 +13,7 @@ from ..defaults import (
 )
 from ..utils.validators import sanitize_error_text
 from .coordination import QueryLockTimeout
+from .joern_client import HTTP_ERROR_PREFIX
 from ..telemetry import get_tracer
 from .joern_server_manager import JoernServerManager
 
@@ -351,8 +352,9 @@ class QueryExecutor:
                     logger.error(f"Query execution timed out after {timeout}s: {query[:100]}...")
                     return QueryResult(success=False, error=error_msg, error_code="TIMEOUT")
                 logger.error(f"Query execution failed: {stderr}")
+                code = "SERVER_UNAVAILABLE" if stderr.startswith(HTTP_ERROR_PREFIX) else "QUERY_ERROR"
                 # Joern stderr / stack traces embed host paths — redact before returning.
-                return QueryResult(success=False, error=sanitize_error_text(stderr), error_code="QUERY_ERROR")
+                return QueryResult(success=False, error=sanitize_error_text(stderr), error_code=code)
 
         except Exception as e:
             logger.error(f"Error executing query via Joern client: {e}")

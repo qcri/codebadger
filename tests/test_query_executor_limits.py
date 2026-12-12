@@ -47,6 +47,20 @@ def test_execute_via_client_truncates_rows():
     assert res.row_count == MAX_RESULT_ROWS
 
 
+def test_execute_via_client_reports_a_lost_worker_as_server_unavailable():
+    qe = _make_executor()
+    client = MagicMock()
+    client.execute_query.return_value = {
+        "success": False,
+        "stderr": "HTTP error: HTTPConnectionPool(host='codebadger-joern-abc', port=8080): Max retries exceeded",
+    }
+
+    res = qe._execute_via_client(client, "q", 30)
+
+    assert res.success is False
+    assert res.error_code == "SERVER_UNAVAILABLE"
+
+
 def test_execute_via_client_sanitizes_host_paths_in_error():
     qe = _make_executor()
     client = MagicMock()
