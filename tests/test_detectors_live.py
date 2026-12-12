@@ -70,7 +70,11 @@ def server():
                 break
         else:
             pytest.skip("joern server did not start")
-    return True
+    yield True
+    # The test server is long-lived: drop this module's projects so runs do not pile
+    # up graphs until the server runs out of memory.
+    _q("workspace.reset")
+    _dexec("find /tmp/qh_test -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +")
 
 
 def _run_detector(server, fixture_src: str, detector: str) -> str:
