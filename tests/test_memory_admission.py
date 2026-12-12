@@ -6,13 +6,20 @@ _make_room (memory budget, port-pool pressure, and the legacy count cap).
 """
 
 import types
+from unittest.mock import MagicMock
 
 import pytest
 
 from src.config import load_config
 from src.models import SessionStatus
+from src.services import joern_server_manager
 from src.services.joern_server_manager import JoernServerManager
 from src.utils.recommend import tier_for_cpg_size_gb
+
+
+@pytest.fixture(autouse=True)
+def no_docker_daemon(monkeypatch):
+    monkeypatch.setattr(joern_server_manager.docker, "from_env", MagicMock())
 
 
 @pytest.fixture
