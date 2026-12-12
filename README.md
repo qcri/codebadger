@@ -1,26 +1,26 @@
 # codebadger
 
-**Static analysis as a service for AI agents.**
-
-codebadger gives an agent the analyses a security auditor runs by hand, as
-tools it can call by name. Ask whether a freed pointer is used again, whether a
-buffer index is checked, or whether network input reaches a `memcpy`, and
-codebadger runs a complete analysis program over the code's
-[Joern](https://joern.io/) Code Property Graph (CPG). It returns a bounded,
-structured answer that points to file and line. It speaks the Model Context
-Protocol (MCP), so Claude Code, VS Code, and any custom agent can use it.
+codebadger provides static analysis as a service to AI agents. It packages the
+analyses that a security auditor runs by hand as tools that an agent calls by
+name. An agent can ask whether a freed pointer is used again, whether a buffer
+index is checked, or whether network input reaches a `memcpy`. codebadger then
+runs an analysis program over the code's [Joern](https://joern.io/) Code
+Property Graph (CPG) and returns a bounded answer with file and line. It uses
+the Model Context Protocol (MCP), so Claude Code, VS Code, and custom agents
+can call it.
 
 ## What codebadger adds
 
-Joern provides the graph and a query language. Using it well takes an analyst
-who knows which query to write, how to read the result, and when an answer is
-wrong. Language models, especially small ones, rarely write such queries
-correctly. codebadger moves that expertise into the server.
+codebadger moves the expertise of an analyst from the agent into the server.
+Joern provides the graph and a query language. Using them well requires
+knowing which query to write and how to read its result. Language models,
+especially small ones, often write such queries incorrectly.
 
-### Analysis programs, not raw queries
+### Analysis programs
 
-Each tool runs an analysis program: 23 programs and about 4,900 lines of CPGQL
-that encode how an analyst answers one question. Some examples:
+Each tool runs an analysis program that encodes how an analyst answers one
+question. codebadger ships 23 such programs in about 4,900 lines of CPGQL. The
+table lists five of them.
 
 | The agent asks | codebadger runs |
 |---|---|
@@ -30,39 +30,41 @@ that encode how an analyst answers one question. Some examples:
 | What decides the value on this line? (`get_program_slice`) | Computes reaching definitions and control dependences, follows values through call arguments and struct fields into other functions, and lists the key lines to check first. |
 | Can input reach a dangerous call? (`find_taint_flows`) | Tests language-specific catalogs of input sources against catalogs of dangerous sinks, and returns each path with its intermediate steps. |
 
-Ten detectors cover use-after-free, double free, null dereference, heap and
+The ten detectors cover use-after-free, double free, null dereference, heap and
 stack overflows, uninitialized reads, integer overflow, format strings, TOCTOU,
 and command injection. Browsing tools cover methods, calls, call graphs,
 control flow, types, literals, and variable references resolved to their
 declarations. [Available Tools](docs/available-tools.md) lists all of them.
 When no tool fits, `run_cpgql_query` runs any CPGQL query.
 
-### A service built for language models
+### Service design for language models
 
-- **Bounded answers.** Every reply says how much it holds and whether it was
-  cut off (`total`, `returned`, `truncated`). Analysis tools default to a
-  compact view that fits in a model's context.
-- **Forgiving input.** Tools accept the forms agents tend to send, such as
-  `parser.c:120`, `Type::method`, or `pkg.Type.method`, and resolve them
-  consistently across tools.
-- **Errors that teach.** A failed call returns a stable error code and a
-  one-line fix. A failing CPGQL query gets a correction for the specific
-  mistake, not a compiler trace.
-- **Lifecycle handled.** `generate_cpg` builds from a GitHub URL, a local path,
-  or a pasted snippet, in the background. Graphs are cached by source, commit,
-  and build options. Idle graphs sleep and wake on the next query.
-- **Scale.** A memory-aware pool of Joern workers serves many graphs at once,
-  with state in Postgres and Redis, so large batch evaluations can run and
-  resume unattended.
+The service layer adapts each answer to the limits of a language model.
+
+- Every reply states its size and whether it was cut off (`total`,
+  `returned`, `truncated`). Analysis tools default to a compact view that fits
+  in a model's context.
+- Tools accept the location and name forms that agents send, such as
+  `parser.c:120`, `Type::method`, and `pkg.Type.method`. All tools parse them
+  the same way.
+- A failed call returns a stable error code and a one-line fix. For a failed
+  CPGQL query, the fix names the specific mistake and comes before a short
+  excerpt of the compiler output.
+- `generate_cpg` builds a graph in the background from a GitHub URL, a local
+  path, or a pasted snippet. codebadger caches graphs by source, commit, and
+  build options. Idle graphs sleep and wake on the next query.
+- A memory-aware pool of Joern workers serves many graphs at once. State lives
+  in Postgres and Redis, so large batch evaluations can run and resume without
+  supervision.
 
 codebadger supports C, C++, Java, JavaScript, Python, Go, Kotlin, C#, PHP,
 Ruby, Swift, and Rust, plus Jimple bytecode and binaries through Ghidra.
-Researchers have used it to find CVEs in libsoup, VLC, libxml2, and PHP (see
+Researchers used it to find CVEs in libsoup, VLC, libxml2, and PHP (see
 [TROPHIES.md](TROPHIES.md)).
 
 ## Getting started
 
-This takes about five minutes on a machine with Docker.
+The following steps need a machine with Docker.
 
 1. Start the server.
 
@@ -79,7 +81,7 @@ This takes about five minutes on a machine with Docker.
    claude mcp add --transport http codebadger http://localhost:4242/mcp
    ```
 
-3. Ask a question. No repository is needed for a first try:
+3. Ask a question. A first try needs no repository:
 
    > Use codebadger to analyze this C snippet and tell me whether it has a
    > use-after-free: `void f(char *p) { free(p); if (p[0]) puts(p); }`
@@ -88,8 +90,7 @@ This takes about five minutes on a machine with Docker.
    `get_cpg_status` to report `ready`, and runs `find_use_after_free`, which
    reports the read of `p[0]` after the free.
 
-To analyze a real project, give the assistant a GitHub URL or a local path
-instead of a snippet.
+To analyze a real project, give the assistant a GitHub URL or a local path.
 
 ## Setup
 
@@ -98,9 +99,9 @@ instead of a snippet.
 - Docker Engine with the Compose v2 plugin.
 - A host dedicated to codebadger. The server starts Joern workers through the
   Docker socket, which is root-equivalent on the host. Read
-  [Security](docs/security.md) before exposing it to a network.
-- RAM for the graphs you load. A loaded graph needs far more memory than its
-  file on disk, so size the budget before analyzing large projects.
+  [Security](docs/security.md) before you expose it to a network.
+- RAM for the graphs you load. A loaded graph needs many times the memory of
+  its file on disk, so set the budget before you analyze large projects.
 
 ### Deploy the full stack
 
@@ -138,8 +139,9 @@ instead of a snippet.
    ./scripts/deploy.sh down
    ```
 
-If clients reach the server under a hostname other than `localhost`, add it
-to `MCP_ALLOWED_HOSTS`, or requests are rejected with 421.
+Clients that reach the server under a hostname other than `localhost` need
+that hostname in `MCP_ALLOWED_HOSTS`. The server answers other hostnames with
+HTTP 421.
 
 ### Connect a client
 
@@ -170,7 +172,7 @@ python main.py
 
 ### In an AI coding assistant
 
-Describe the goal and let the assistant choose the tools, for example: "Build
+The assistant chooses the tools from a stated goal, for example: "Build
 a CPG of https://github.com/GNOME/libsoup and check whether any header length
 read from the network reaches a memcpy without a bounds check." A typical
 sequence of calls:
@@ -248,11 +250,11 @@ live Joern tests.
 
 ## News
 
-codebadger and its paper, *Bridging Code Property Graphs and Language Models
-for Program Analysis*, were accepted at the Software Vulnerability Management
+codebadger and its paper, "Bridging Code Property Graphs and Language Models
+for Program Analysis", were accepted at the Software Vulnerability Management
 Workshop at ICSE 2026.
 
-## Found a vulnerability with codebadger?
+## Reporting vulnerabilities found with codebadger
 
 Open a pull request that adds it to [TROPHIES.md](TROPHIES.md) with the CVE ID,
 project, a one-line description, and the date.
