@@ -69,8 +69,8 @@ class CPGQLValidator:
             'description': 'You\'re referencing an undefined variable or property that doesn\'t exist on this node type.',
             'solution': 'Check the property name and node type. Use cpg.<nodeType> to access valid properties.',
             'examples': [
-                'Valid properties: name, code, filename, lineNumber, typeFullName',
-                'Access via navigation: _.method.name, _.callee.name',
+                'Valid properties: name, code, lineNumber, typeFullName (filename only on methods)',
+                'Access via navigation: _.method.name, _.method.filename, _.callee.name',
             ]
         },
     }
@@ -258,8 +258,8 @@ class CPGQLValidator:
             },
             'node_types': [
                 {'type': 'method', 'properties': ['name', 'filename', 'signature', 'lineNumber', 'isExternal']},
-                {'type': 'call', 'properties': ['name', 'code', 'filename', 'lineNumber']},
-                {'type': 'literal', 'properties': ['code', 'typeFullName', 'filename', 'lineNumber']},
+                {'type': 'call', 'properties': ['name', 'code', 'lineNumber', 'method.filename']},
+                {'type': 'literal', 'properties': ['code', 'typeFullName', 'lineNumber', 'method.filename']},
                 {'type': 'file', 'properties': ['name', 'hash']},
                 {'type': 'parameter', 'properties': ['name', 'typeFullName', 'index']},
             ],

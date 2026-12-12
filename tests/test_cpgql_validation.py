@@ -74,3 +74,11 @@ async def test_validate_runs_valid_query_and_returns_advice():
     assert result.structured_content["success"] is True
     assert result.structured_content["validation"]["valid"] is True
     executor.execute_query.assert_called_once()
+
+
+def test_syntax_help_gives_calls_and_literals_no_filename_property():
+    node_types = {n["type"]: n["properties"] for n in CPGQLValidator.get_syntax_helpers()["node_types"]}
+
+    assert "filename" not in node_types["call"]
+    assert "filename" not in node_types["literal"]
+    assert "filename" in node_types["method"]
