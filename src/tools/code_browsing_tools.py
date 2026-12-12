@@ -20,7 +20,7 @@ from ..utils.validators import (
     validate_cpgql_query,
 )
 from .queries import QueryLoader
-from ._common import parse_json_result as _parse_json_result, require_cpg, tool_error, tool_errors, unwrap_result
+from ._common import QUERY_FAILURE_HINT, parse_json_result as _parse_json_result, require_cpg, tool_error, tool_errors, unwrap_result
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +28,8 @@ def _get_playground_path() -> str:
     return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "playground"))
 
 
+
+CPGQL_HINT = "see get_cpgql_syntax_help, narrow the query or add .take(n)."
 
 def _resolve_method_selector(method_name: Optional[str], method_id: Optional[str | int]) -> tuple[str, int]:
     """Validate the (method_name, method_id) pair for CFG/call-graph templates.
@@ -820,7 +822,7 @@ Notes:
 Examples:
     run_cpgql_query(codebase_hash="abc", query="cpg.method.name.l")""",
     )
-    @tool_errors("see get_cpgql_syntax_help; narrow the query or add .take(n).")
+    @tool_errors(CPGQL_HINT)
     def run_cpgql_query(
         codebase_hash: Annotated[str, Field(description="The codebase hash from generate_cpg")],
         query: Annotated[str, Field(description="The CPGQL query string to execute")],
@@ -876,14 +878,14 @@ Examples:
         )
 
         if not result.success:
+            code = result.error_code or "QUERY_ERROR"
             message = result.error or "Query failed"
+            if code != "QUERY_ERROR":
+                raise tool_error(code, message, QUERY_FAILURE_HINT)
             suggestion = CPGQLValidator.get_error_suggestion(message)
             if suggestion and suggestion.get("solution"):
                 message += f" Suggestion: {suggestion['solution']}"
-            raise tool_error(
-                result.error_code or "QUERY_ERROR", message,
-                "see get_cpgql_syntax_help; narrow the query or add .take(n).",
-            )
+            raise tool_error(code, message, CPGQL_HINT)
 
         response = {
             "success": True,

@@ -151,3 +151,15 @@ async def test_run_cpgql_query_validation_failure_is_a_validation_error(monkeypa
 
     assert result.is_error
     assert result.content[0].text.startswith("VALIDATION_ERROR: Query validation failed: ")
+
+
+async def test_run_cpgql_query_server_failure_gets_no_syntax_hint() -> None:
+    query_result = QueryResult(success=False, error="Failed to reactivate codebase", error_code="SERVER_UNAVAILABLE")
+    async with Client(_server(query_result)) as client:
+        result = await client.call_tool(
+            "run_cpgql_query", {"codebase_hash": CODEBASE_HASH, "query": "cpg.method.name.l"}, raise_on_error=False
+        )
+
+    text = result.content[0].text
+    assert text.startswith("SERVER_UNAVAILABLE: ")
+    assert "get_cpgql_syntax_help" not in text
