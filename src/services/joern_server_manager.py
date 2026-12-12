@@ -869,7 +869,9 @@ class JoernServerManager:
         result = self.reload_with_retry(codebase_hash, cpg_path)
         port = result.port
         if port is None:
-            raise RuntimeError(f"Failed to reload CPG for {codebase_hash} during reactivation")
+            raise RuntimeError(
+                f"Failed to reload CPG for {codebase_hash} during reactivation (cause: {result.outcome})"
+            )
         if self.codebase_tracker:
             try:
                 self.codebase_tracker.update_codebase(
