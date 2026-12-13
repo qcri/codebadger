@@ -38,41 +38,17 @@ def mock_services():
     services["config"] = mock_config
     return services
 
-def test_find_taint_flows_missing_sink_message(taint_tools):
-    """Test that missing sink triggers the new helpful error message"""
-    find_taint_flows = taint_tools["find_taint_flows"]
-    
-    try:
-        result = find_taint_flows(
-            codebase_hash="1234567812345678",
-            source_location="main.c:10"
-        )
-        # If it returns a string error message (which it often does in other tools via exception catching):
-        assert "CRITICAL ERROR: MISSING SINK" in result
-        assert "CORRECT USAGE WORKFLOW" in result
-        assert "YOU MUST PROVIDE THIS" in result
-    except Exception as e:
-        # If it raises exception directly (if my try/except didn't catch it?)
-        assert "CRITICAL ERROR: MISSING SINK" in str(e)
-        assert "CORRECT USAGE WORKFLOW" in str(e)
-        assert "YOU MUST PROVIDE THIS" in str(e)
+@pytest.mark.parametrize("given, missing, finder", [
+    ({"source_location": "main.c:10"}, "sink_location or sink_node_id", "find_taint_sinks"),
+    ({"sink_location": "main.c:20"}, "source_location or source_node_id", "find_taint_sources"),
+])
+def test_missing_endpoint_error_is_one_line_naming_the_fix(taint_tools, given, missing, finder):
+    with pytest.raises(Exception) as err:
+        taint_tools["find_taint_flows"](codebase_hash="1234567812345678", **given)
 
-def test_find_taint_flows_missing_source_message(taint_tools):
-    """Test that missing source triggers the new helpful error message"""
-    find_taint_flows = taint_tools["find_taint_flows"]
-    
-    try:
-        result = find_taint_flows(
-            codebase_hash="1234567812345678",
-            sink_location="main.c:20"
-        )
-        assert "CRITICAL ERROR: MISSING SOURCE" in result
-        assert "CORRECT USAGE WORKFLOW" in result
-        assert "YOU MUST PROVIDE THIS" in result
-    except Exception as e:
-        assert "CRITICAL ERROR: MISSING SOURCE" in str(e)
-        assert "CORRECT USAGE WORKFLOW" in str(e)
-        assert "YOU MUST PROVIDE THIS" in str(e)
+    message = str(err.value)
+    assert message.startswith("VALIDATION_ERROR: ") and "\n" not in message
+    assert missing in message and finder in message and "mode='auto'" in message
 
 
 LEGACY_ARGS = {"source_pattern": "getenv", "sink_pattern": "system", "depth": 5}

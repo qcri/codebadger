@@ -922,57 +922,15 @@ Examples:
             if has_sink_id: provided_args.append(f"sink_node_id={sink_node_id}")
             provided_str = ", ".join(provided_args) if provided_args else "None"
 
-            # Must have source (either location or node_id)
-            if not has_source_loc and not has_source_id:
-                raise ValidationError(
-                    f"\n\n"
-                    f"================================================================================\n"
-                    f"CRITICAL ERROR: MISSING SOURCE\n"
-                    f"================================================================================\n\n"
-                    f"The `find_taint_flows` tool requires TWO endpoints: a Source AND a Sink.\n"
-                    f"You provided: [{provided_str}]\n"
-                    f"You MISSING:  [source_location OR source_node_id]\n\n"
-                    f"CORRECT USAGE WORKFLOW:\n"
-                    f"Option A — Manual mode:\n"
-                    f"  1. Call `find_taint_sources(...)` first to find valid sources.\n"
-                    f"  2. Pick a source, note its `node_id` or `filename:line`.\n"
-                    f"  3. Call `find_taint_flows` again providing that source.\n\n"
-                    f"Option B — Auto mode (recommended for audits):\n"
-                    f"  find_taint_flows(codebase_hash='...', mode='auto')\n\n"
-                    f"EXAMPLE:\n"
-                    f"find_taint_flows(\n"
-                    f"    codebase_hash='...',\n"
-                    f"    source_node_id=12345,  <-- YOU MUST PROVIDE THIS\n"
-                    f"    sink_node_id=67890\n"
-                    f")\n"
-                    f"================================================================================"
-                )
-
-            # Must have sink (either location or node_id)
-            if not has_sink_loc and not has_sink_id:
-                raise ValidationError(
-                    f"\n\n"
-                    f"================================================================================\n"
-                    f"CRITICAL ERROR: MISSING SINK\n"
-                    f"================================================================================\n\n"
-                    f"The `find_taint_flows` tool requires TWO endpoints: a Source AND a Sink.\n"
-                    f"You provided: [{provided_str}]\n"
-                    f"You MISSING:  [sink_location OR sink_node_id]\n\n"
-                    f"CORRECT USAGE WORKFLOW:\n"
-                    f"Option A — Manual mode:\n"
-                    f"  1. Call `find_taint_sinks(...)` first to find valid sinks.\n"
-                    f"  2. Pick a sink, note its `node_id` or `filename:line`.\n"
-                    f"  3. Call `find_taint_flows` again providing that sink.\n\n"
-                    f"Option B — Auto mode (recommended for audits):\n"
-                    f"  find_taint_flows(codebase_hash='...', mode='auto')\n\n"
-                    f"EXAMPLE:\n"
-                    f"find_taint_flows(\n"
-                    f"    codebase_hash='...',\n"
-                    f"    source_node_id=12345,\n"
-                    f"    sink_node_id=67890     <-- YOU MUST PROVIDE THIS\n"
-                    f")\n"
-                    f"================================================================================"
-                )
+            for has_endpoint, endpoint, finder in (
+                (has_source_loc or has_source_id, "source", "find_taint_sources"),
+                (has_sink_loc or has_sink_id, "sink", "find_taint_sinks"),
+            ):
+                if not has_endpoint:
+                    raise ValidationError(
+                        f"find_taint_flows needs a {endpoint}: pass {endpoint}_location or "
+                        f"{endpoint}_node_id ({finder} lists candidates). Given: {provided_str}."
+                    )
 
             # Parse locations
             source_file, source_line = "", -1
