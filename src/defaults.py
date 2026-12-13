@@ -250,7 +250,8 @@ JOERN_WORKER_PORT_MAX = 14999
 # while the sum of their per-CPG heap *reservations* stays under this budget
 # (MB), evicting LRU servers to make room — instead of a fixed server count.
 # 0 = auto-derive from host RAM at startup (see src/utils/recommend.py); the
-# count cap above then acts only as a safety ceiling.
+# count cap above then acts only as a safety ceiling. With AUTO_TUNE_MEMORY=false
+# a 0 budget stays 0 and the count cap alone limits admission.
 JOERN_MEMORY_BUDGET_MB = 0
 
 # Evict the LRU server when the container's RSS exceeds this (MB). A backstop

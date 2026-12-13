@@ -357,7 +357,7 @@ scheduler can then recover any legacy jobs left in the running state.
 | Variable | Default | Description |
 |---|---|---|
 | `RECOMMEND_ON_STARTUP` | `true` | Log the memory-aware recommendation block at startup. |
-| `AUTO_TUNE_MEMORY` | `true` | Auto-derive `JOERN_MEMORY_BUDGET_MB` / RSS threshold from host RAM when they're `0`. |
+| `AUTO_TUNE_MEMORY` | `true` | Auto-derive `JOERN_MEMORY_BUDGET_MB` / RSS threshold from host RAM when they're `0`. Set `false` with `JOERN_MEMORY_BUDGET_MB=0` to admit servers by count (`MAX_ACTIVE_JOERN_SERVERS`) alone. In Docker, add it to the `codebadger-mcp` environment, since compose does not pass it. |
 
 ## Sizing for your host
 
