@@ -10,6 +10,8 @@ server logs the *effective* config.
 cp config.example.yaml config.yaml   # start from the template
 ```
 
+In the Docker stack, a variable set in `.env` reaches the server only if `docker-compose.yml` passes it to the `codebadger-mcp` service. Compose passes the listen address, `MCP_ALLOWED_HOSTS`, `CHAT_DEPLOY`, the memory and build settings, and the Git clone settings. To change any other setting, such as `JOERN_IDLE_TTL_SECONDS` or `QUERY_TIMEOUT`, add it to that service's `environment:` block or mount your own file at `/app/config.yaml`.
+
 ## Key settings
 
 | Setting (`config.yaml`) | Env var | Default | Purpose |
@@ -31,7 +33,7 @@ cp config.example.yaml config.yaml   # start from the template
 | `query.cache_ttl` | `QUERY_CACHE_TTL` | `300` | Tool-result cache TTL (seconds). |
 | - | `DATABASE_URL` | Compose Postgres (`…@localhost:55432/codebadger`) | **Required.** Postgres DSN for the whole store. Boot fails if unreachable. |
 | - | `REDIS_URL` | Compose Redis (`redis://localhost:56379/0`) | **Required.** Redis for cross-process coordination + pool ledger. Boot fails if unreachable. |
-| - | `JOERN_IDLE_TTL_SECONDS` | `600` | Offload a Joern worker idle this long; next query reactivates it. |
+| `joern.idle_ttl_seconds` | `JOERN_IDLE_TTL_SECONDS` | `600` | Offload a Joern worker idle this long; next query reactivates it. |
 
 Memory-related settings are deliberately `0` (auto-derive from host RAM). Run
 `python scripts/recommend_config.py` to see what they resolve to and why - see
